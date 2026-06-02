@@ -8,7 +8,7 @@
 ![Waves](https://img.shields.io/badge/Waves-15-red?style=for-the-badge)
 ![Bullet Types](https://img.shields.io/badge/Bullet%20Types-9-purple?style=for-the-badge)
 
-> A 2D wave-based tower defense shooter built in Java. Protect the treasure, eliminate enemies, and master nine unique projectile types across fifteen escalating waves.
+> A 2D wave-based Wave Survival shooter built in Java. Protect the treasure, eliminate enemies, and master nine unique projectile types across fifteen escalating waves.
 
 ---
 
@@ -31,7 +31,7 @@
 
 ## Overview
 
-The Last Stand is a 2D action-strategy game built entirely in Java using Swing for rendering. Inspired by survival modes such as Terraria's Old One's Army, the player defends a central treasure chest against waves of monsters advancing from both sides of a scrolling battlefield. The core loop demands that the player read each enemy type, select the appropriate projectile, and manage positioning across both the surface and an underground zone.
+The Last Stand is a 2D Wave Survival game built entirely in Java using Swing for rendering. Inspired by survival modes such as Terraria's Old One's Army, the player defends a central treasure chest against waves of monsters advancing from both sides of a scrolling battlefield. The core loop demands that the player read each enemy type, select the appropriate projectile, and manage positioning across both the surface and an underground zone.
 
 The game ships with nine enemy types, nine projectile types with distinct mechanics, a parallax scrolling surface environment, a procedurally decorated underground dungeon, portal-based enemy spawning, a coin economy tied to damage upgrades, and a save/load system that persists progress between sessions.
 
