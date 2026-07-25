@@ -30,7 +30,7 @@
 ---
 
 ## Overview
-
+<img width="1192" height="662" alt="Image" src="https://github.com/user-attachments/assets/bf065601-c321-4da1-89e2-d654fcf78352" />
 The Last Stand is a 2D wave survival game built entirely in Java using Swing for rendering. Inspired by survival modes such as Terraria's Old One's Army, the player defends a central treasure chest against waves of monsters advancing from both sides of a scrolling battlefield. The core loop demands that the player read each enemy type, select the appropriate projectile, and manage positioning across both the surface and an underground zone.
 
 The game ships with nine enemy types, nine projectile types with distinct mechanics, a parallax scrolling surface environment, a procedurally decorated underground dungeon, portal-based enemy spawning, a coin economy tied to damage upgrades, and a save/load system that persists progress between sessions.
