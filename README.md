@@ -39,10 +39,10 @@ The game ships with nine enemy types, nine projectile types with distinct mechan
 
 ## Team
 
-| Contributor | Responsibilities |
-|---|---|
-| [**Adrian Deo**](https://github.com/Adrian-Deo) | Controls and player mechanics, all bullet types and the `AnimatedBullet` class, bullet-monster interaction logic, underground background and pack system, UI buttons, `SolidObjectManager` level design, `GameWindow` rework |
-| [**Josiah Alexis**](https://github.com/JOSIAHTHEPROGRAMMER) | Player and monster animations, `WaveManager`, `BackgroundManager` parallax, `Treasure`, portals and fireballs, `Monster` abstract class, status effects (burn, freeze), original Assignment 1 codebase |
+| Contributor                                                 | Responsibilities                                                                                                                                                                                                             |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [**Adrian Deo**](https://github.com/Adrian-Deo)             | Controls and player mechanics, all bullet types and the `AnimatedBullet` class, bullet-monster interaction logic, underground background and pack system, UI buttons, `SolidObjectManager` level design, `GameWindow` rework |
+| [**Josiah Alexis**](https://github.com/JOSIAHTHEPROGRAMMER) | Player and monster animations, `WaveManager`, `BackgroundManager` parallax, `Treasure`, portals and fireballs, `Monster` abstract class, status effects (burn, freeze), original Assignment 1 codebase                       |
 
 ---
 
@@ -58,15 +58,15 @@ Between waves the player may descend underground by pressing Shift. The undergro
 
 ## Controls
 
-| Input | Action |
-|---|---|
-| `A` / `D` | Move left / right |
-| `Space` | Jump |
-| `Left Mouse Button` | Shoot toward cursor |
-| `Mouse Drag` | Continuous fire |
-| `1` through `9` | Switch bullet type |
-| `Shift` | Toggle underground / surface |
-| `Escape` | Pause / resume |
+| Input               | Action                       |
+| ------------------- | ---------------------------- |
+| `A` / `D`           | Move left / right            |
+| `Space`             | Jump                         |
+| `Left Mouse Button` | Shoot toward cursor          |
+| `Mouse Drag`        | Continuous fire              |
+| `1` through `9`     | Switch bullet type           |
+| `Shift`             | Toggle underground / surface |
+| `Escape`            | Pause / resume               |
 
 ---
 
@@ -82,17 +82,17 @@ The treasure is the object the player must protect. It maintains an HP value, ta
 
 ### Enemies
 
-| Enemy | Key Trait | Recommended Counter |
-|---|---|---|
-| **Ghost** | Immune to physical damage, cannot be stomped | Spirit Bullet |
-| **Snake** | High HP, tanky | Freeze Bullet for instant elimination |
-| **Shadow Walker** | Invisible during movement | Electric Bullet reveals it |
-| **Armored Turtle** | Very high defense | Piercing Bullet bypasses armor |
-| **Fire Imp** | Ranged attacker, fires projectiles | Freeze Bullet to slow and interrupt |
-| **Split Slime** | Splits into two Mini Slimes on death | Fire or Freeze prevents splitting |
-| **Healer** | Restores HP to nearby allies | Prioritize immediately |
-| **Shield Guardian** | Frontal shield blocks bullets | Attack from behind or use Explosive |
-| **Berserker Orc** | Enters a rage state at low HP | Freeze Bullet before the rage triggers |
+| Enemy               | Key Trait                                    | Recommended Counter                    |
+| ------------------- | -------------------------------------------- | -------------------------------------- |
+| **Ghost**           | Immune to physical damage, cannot be stomped | Spirit Bullet                          |
+| **Snake**           | High HP, tanky                               | Freeze Bullet for instant elimination  |
+| **Shadow Walker**   | Invisible during movement                    | Electric Bullet reveals it             |
+| **Armored Turtle**  | Very high defense                            | Piercing Bullet bypasses armor         |
+| **Fire Imp**        | Ranged attacker, fires projectiles           | Freeze Bullet to slow and interrupt    |
+| **Split Slime**     | Splits into two Mini Slimes on death         | Fire or Freeze prevents splitting      |
+| **Healer**          | Restores HP to nearby allies                 | Prioritize immediately                 |
+| **Shield Guardian** | Frontal shield blocks bullets                | Attack from behind or use Explosive    |
+| **Berserker Orc**   | Enters a rage state at low HP                | Freeze Bullet before the rage triggers |
 
 ---
 
@@ -100,17 +100,17 @@ The treasure is the object the player must protect. It maintains an HP value, ta
 
 All nine bullet types are unlocked progressively through level completions. Keys `1` through `9` cycle between them in-game.
 
-| Key | Type | Mechanic |
-|---|---|---|
-| `1` | Basic | Standard projectile, no special effect |
-| `2` | Fire | Applies a burn-over-time status effect |
-| `3` | Freeze | Slows the target and can prevent Split Slime from splitting |
-| `4` | Electric | Chains lightning between nearby enemies |
-| `5` | Spirit | Effective against Ghosts; applies knockback |
-| `6` | Rapid | Reduced cooldown, high fire rate |
-| `7` | Piercing | Passes through multiple enemies in a line |
-| `8` | Explosive | Deals area-of-effect damage on impact |
-| `9` | Teleport | Displaces the target away from the treasure |
+| Key | Type      | Mechanic                                                    |
+| --- | --------- | ----------------------------------------------------------- |
+| `1` | Basic     | Standard projectile, no special effect                      |
+| `2` | Fire      | Applies a burn-over-time status effect                      |
+| `3` | Freeze    | Slows the target and can prevent Split Slime from splitting |
+| `4` | Electric  | Chains lightning between nearby enemies                     |
+| `5` | Spirit    | Effective against Ghosts; applies knockback                 |
+| `6` | Rapid     | Reduced cooldown, high fire rate                            |
+| `7` | Piercing  | Passes through multiple enemies in a line                   |
+| `8` | Explosive | Deals area-of-effect damage on impact                       |
+| `9` | Teleport  | Displaces the target away from the treasure                 |
 
 Attempting to use a locked bullet type displays a warning in the HUD without switching.
 
@@ -144,37 +144,37 @@ Upon completing every third wave a `LEVEL_COMPLETE` screen appears, listing the 
 
 ## Architecture
 
-The codebase follows a layered object-oriented design.
+The codebase follows a layered object-oriented design with the Java sources organized into packages under `src/`.
 
-**`GameApplication`** is the entry point. It instantiates `GameWindow` and nothing else.
+**`app.GameApplication`** is the entry point. It instantiates `ui.GameWindow` and launches the game.
 
-**`GameWindow`** is the central controller. It owns the game loop (running at 20 ticks per second via a dedicated thread), all top-level entity collections, input handling, state machine transitions (`MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, `GAME_OVER`, `WIN`), double-buffered rendering to an off-screen `BufferedImage`, and camera tracking with parallax delegation to `BackgroundManager`.
+**`ui.GameWindow`** is the central controller. It owns the game loop, entity collections, input handling, state transitions (`MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, `GAME_OVER`, `WIN`), double-buffered rendering, and camera tracking.
 
-**`Monster` (abstract)** defines movement, bounding rectangle, HP, damage handling, and the shared monster list reference used by Healers and electric chain effects. Concrete subclasses override `move()`, `draw()`, and damage responses.
+**`entities.monsters.Monster`** is the abstract monster base class. It defines movement, HP, damage handling, bounding rectangles, and shared monster references used by healers and electric chain effects.
 
-**`Bullet` (abstract)** defines velocity, activity state, previous-position tracking for swept collision, and the `onHit` hook. `AnimatedBullet` extends it to add sprite animation support. All nine concrete bullet classes extend `AnimatedBullet` and implement their special effects in `onHit`.
+**`entities.bullets.Bullet`** is the abstract bullet base class. It defines velocity, active state, previous position tracking for swept collision, and `onHit()` behavior. `entities.bullets.AnimatedBullet` extends this with sprite animation support.
 
-**`WaveManager`** drives all progression logic. It is the single source of truth for which enemies and bullet types are available at any point in the game.
+**`world.WaveManager`** drives level and wave progression, enemy unlocking, and bullet type availability.
 
-**`SolidObjectManager`** loads level geometry from internal configuration and exposes it to the `Player` for platform collision and to `GameWindow` for portal placement.
+**`world.SolidObjectManager`** loads level geometry and provides platform collision data to the player and portal placement to the game window.
 
-**`BackgroundManager`** manages a stack of `Background` layers with independent horizontal and vertical parallax factors, producing the multi-plane scrolling effect on the surface.
+**`world.BackgroundManager`** manages background layers with independent parallax factors for the surface environment.
 
-**`SoundManager`** is a singleton that caches and plays `Clip` instances loaded from the `/sounds/` directory.
+**`util.SoundManager`** loads and caches sound clips from `sounds/`.
 
-**`ImageManager`** caches `BufferedImage` instances loaded from the `/images/` directory to avoid repeated disk reads.
+**`util.ImageManager`** loads and caches sprite images from `images/`.
 
-The simplified class relationships are:
+The class relationship can be visualized as:
 
 ```
-GameApplication
-    └── GameWindow
-            ├── BackgroundManager ──► Background
-            ├── WaveManager ──────────────────────► Monster (0..*)
-            ├── Player ────────────────────────────► BulletType
-            ├── Treasure
-            ├── Bullet (0..*) ─► AnimatedBullet ─► (concrete bullets)
-            └── Animation  ◄──── Monster, AnimatedBullet
+app.GameApplication
+    └── ui.GameWindow
+            ├── world.BackgroundManager ──► world.Background
+            ├── world.WaveManager ──► entities.monsters.Monster
+            ├── entities.Player ──► entities.bullets.BulletType
+            ├── entities.Treasure
+            ├── entities.bullets.Bullet ──► entities.bullets.AnimatedBullet ──► concrete bullets
+            └── util.Animation  ◄─ entities.monsters, entities.bullets.AnimatedBullet
 ```
 
 ---
@@ -183,66 +183,74 @@ GameApplication
 
 ```
 project-root/
-├── images/
-│   ├── armored_turtle/        Walk animation frames (left/right, 8 frames each)
-│   ├── berserker_orc/         Walk and death animations
-│   ├── bullets/               Projectile sprites and status effect overlays
-│   ├── fire_imp/              Walk, death, and fireball sprites
-│   ├── healer/                Walk, death, weak heal, and strong heal animations
-│   ├── player/                Walking, jumping, and falling frames
-│   ├── portal/                Eight-frame portal animation
-│   ├── shadow_walker/         Walk frames
-│   ├── shield_guardian/       Walk frames and shield sprite
-│   ├── snake/                 Left/right static sprites
-│   ├── split_slime/           Walk, split, and death frames
-│   ├── surface/               Parallax background layers
-│   ├── ghost.png
-│   ├── gun.png
-│   ├── player_left.png
-│   └── player_right.png
-├── sounds/
-│   ├── background.wav         Looping music track
-│   ├── BerserkerOrc_die.wav
-│   ├── FireImp_die.wav
-│   ├── ghost_die.wav
-│   ├── Healer_die.wav
-│   ├── HitSound.wav
-│   ├── HitSound2.wav
-│   ├── player_shoot.wav
-│   ├── ShadowWalker_die.wav
-│   ├── Shield_die.wav
-│   ├── ShieldGuardian_die.wav
-│   ├── slime_die.wav
-│   └── snake_die.wav
 ├── data/
 │   └── save.dat               Auto-generated on level completion
-├── GameApplication.java       Entry point
-├── GameWindow.java            Game loop, input, rendering, state machine
-├── Player.java
-├── Monster.java               Abstract base
-├── Bullet.java                Abstract base
-├── AnimatedBullet.java        Animated bullet base
-├── BulletType.java            Enum of all nine bullet types
-├── WaveManager.java
-├── SolidObjectManager.java
-├── BackgroundManager.java
-├── Background.java
-├── SoundManager.java
-├── ImageManager.java
-├── Animation.java
-├── WorldConfig.java           Global constants (world width, floor Y, view dimensions)
-├── SpawnData.java
-├── Treasure.java
-├── Portal.java
-├── HealthPack.java
-├── DamagePack.java
-├── [Monster subclasses]       Snake, Ghost, ShadowWalker, ArmoredTurtle, FireImp,
-│                              SplitSlime, MiniSlime, Healer, ShieldGuardian, BerserkerOrc
-├── [Bullet subclasses]        BasicBullet, FireBullet, FreezeBullet, ElectricBullet,
-│                              SpiritBullet, RapidBullet, PiercingBullet,
-│                              ExplosiveBullet, TeleportBullet
-└── [FX classes]               BurnFX, FreezeFX, ElectricFX, ChainFX, FlickerDeathFX,
-                               MonsterTintFX, ImageFX, GreyFX, DisappearFX
+├── images/                    Sprite sheets and game art assets
+├── sounds/                    Sound effects and music
+├── src/
+│   ├── app/
+│   │   └── GameApplication.java
+│   ├── ui/
+│   │   ├── GameWindow.java
+│   │   └── HighScoreManager.java
+│   ├── world/
+│   │   ├── Background.java
+│   │   ├── BackgroundManager.java
+│   │   ├── SolidObject.java
+│   │   ├── SolidObjectManager.java
+│   │   ├── SpawnData.java
+│   │   ├── WaveManager.java
+│   │   └── WorldConfig.java
+│   ├── util/
+│   │   ├── Animation.java
+│   │   ├── ImageManager.java
+│   │   └── SoundManager.java
+│   ├── fx/
+│   │   ├── BurnFX.java
+│   │   ├── ChainFX.java
+│   │   ├── DisappearFX.java
+│   │   ├── ElectricFX.java
+│   │   ├── FlickerDeathFX.java
+│   │   ├── FreezeFX.java
+│   │   ├── GreyFX.java
+│   │   ├── ImageFX.java
+│   │   └── MonsterTintFX.java
+│   └── entities/
+│       ├── AnimatedBullet.java
+│       ├── BasicBullet.java
+│       ├── Bullet.java
+│       ├── BulletType.java
+│       ├── DamagePack.java
+│       ├── FireBullet.java
+│       ├── FreezeBullet.java
+│       ├── HealthPack.java
+│       ├── ImageBullet.java
+│       ├── ElectricBullet.java
+│       ├── ExplosiveBullet.java
+│       ├── PiercingBullet.java
+│       ├── Player.java
+│       ├── Portal.java
+│       ├── RapidBullet.java
+│       ├── Shield.java
+│       ├── ShieldGuardian.java
+│       ├── Snake.java
+│       ├── SplitSlime.java
+│       ├── SpiritBullet.java
+│       ├── TeleportBullet.java
+│       ├── Treasure.java
+│       ├── monsters/
+│       │   ├── ArmoredTurtle.java
+│       │   ├── BerserkerOrc.java
+│       │   ├── FireImp.java
+│       │   ├── Ghost.java
+│       │   ├── Healer.java
+│       │   ├── MiniSlime.java
+│       │   ├── Monster.java
+│       │   ├── ShadowWalker.java
+│       │   ├── SplitSlime.java
+│       │   ├── projectiles/
+│       │   │   └── Fireball.java
+│       │   └── Snake.java
 ```
 
 ---
@@ -254,16 +262,18 @@ project-root/
 **Compile:**
 
 ```bash
-javac *.java
+cd src
+javac app/GameApplication.java
 ```
 
 **Run:**
 
 ```bash
-java GameApplication
+cd src
+java app.GameApplication
 ```
 
-The game window opens at 960×540 pixels and is not resizable. All assets are loaded relative to the working directory, so the command must be run from the project root where the `images/` and `sounds/` directories reside.
+The game window opens at 960×540 pixels and is not resizable. All assets are loaded relative to the working directory, so the command must be run from the project root where `images/` and `sounds/` are located.
 
 **Save data** is written to `data/save.dat` automatically at the end of each level. Delete this file to clear saved progress.
 
@@ -273,36 +283,36 @@ The game window opens at 960×540 pixels and is not resizable. All assets are lo
 
 ### Sprites
 
-| Asset | Source |
-|---|---|
-| All bullet sprites | [pimen.itch.io](https://pimen.itch.io/) |
-| Snake, Ghost | [github.com/JOSIAHTHEPROGRAMMER/Snake-game](https://github.com/JOSIAHTHEPROGRAMMER/Snake-game) |
-| Fire Imp | [trevor-pupkin.itch.io — Roguelike Dungeon Asset Bundle](https://trevor-pupkin.itch.io/roguelike-dungeon-asset-bundle) |
-| Berserker Orc | [craftpix.net — Free Top-Down Orc Character](https://craftpix.net/freebies/free-top-down-orc-game-character-pixel-art/) |
-| Split Slime / Mini Slime | [craftpix.net — Free Slime Mobs Sprite Pack](https://craftpix.net/freebies/free-slime-mobs-pixel-art-top-down-sprite-pack/) |
-| Healer | [free-game-assets.itch.io — Free Yokai Sprite Sheets](https://free-game-assets.itch.io/free-yokai-pixel-sprite-sheets) |
-| Armored Turtle | [spriters-resource.com](https://www.spriters-resource.com/pc_computer/koumajoudensetsuiistrangersrequiem/asset/89113) |
-| Shield Guardian | [spriters-resource.com](https://www.spriters-resource.com/neo_geo_ngcd/bluesjourneyraguy/asset/169761/) |
-| Shadow Walker | [spriters-resource.com — FF6](https://www.spriters-resource.com/snes/ff6/asset/6702/) |
-| Player | [gandalfhardcore.itch.io — 2D Pixel Art Warrior](https://gandalfhardcore.itch.io/2d-pixel-art-male-and-female-character) |
-| Fireball | [xzany.itch.io — Flying Demon 2D Pixel Art](https://xzany.itch.io/flying-demon-2d-pixel-art) |
-| Portal | [elthen.itch.io — 2D Pixel Art Portal Sprites](https://elthen.itch.io/2d-pixel-art-portal-sprites) |
-| Surface Backgrounds | [craftpix.net — Free Fantasy 2D Battlegrounds](https://craftpix.net/freebies/free-pixel-art-fantasy-2d-battlegrounds/) |
-| Electric Chain / Shock FX | [frostwindz.itch.io — Pixel Art Lightning Animations](https://frostwindz.itch.io/pixel-art-skill-animations-lightning) |
+| Asset                     | Source                                                                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| All bullet sprites        | [pimen.itch.io](https://pimen.itch.io/)                                                                                     |
+| Snake, Ghost              | [github.com/JOSIAHTHEPROGRAMMER/Snake-game](https://github.com/JOSIAHTHEPROGRAMMER/Snake-game)                              |
+| Fire Imp                  | [trevor-pupkin.itch.io — Roguelike Dungeon Asset Bundle](https://trevor-pupkin.itch.io/roguelike-dungeon-asset-bundle)      |
+| Berserker Orc             | [craftpix.net — Free Top-Down Orc Character](https://craftpix.net/freebies/free-top-down-orc-game-character-pixel-art/)     |
+| Split Slime / Mini Slime  | [craftpix.net — Free Slime Mobs Sprite Pack](https://craftpix.net/freebies/free-slime-mobs-pixel-art-top-down-sprite-pack/) |
+| Healer                    | [free-game-assets.itch.io — Free Yokai Sprite Sheets](https://free-game-assets.itch.io/free-yokai-pixel-sprite-sheets)      |
+| Armored Turtle            | [spriters-resource.com](https://www.spriters-resource.com/pc_computer/koumajoudensetsuiistrangersrequiem/asset/89113)       |
+| Shield Guardian           | [spriters-resource.com](https://www.spriters-resource.com/neo_geo_ngcd/bluesjourneyraguy/asset/169761/)                     |
+| Shadow Walker             | [spriters-resource.com — FF6](https://www.spriters-resource.com/snes/ff6/asset/6702/)                                       |
+| Player                    | [gandalfhardcore.itch.io — 2D Pixel Art Warrior](https://gandalfhardcore.itch.io/2d-pixel-art-male-and-female-character)    |
+| Fireball                  | [xzany.itch.io — Flying Demon 2D Pixel Art](https://xzany.itch.io/flying-demon-2d-pixel-art)                                |
+| Portal                    | [elthen.itch.io — 2D Pixel Art Portal Sprites](https://elthen.itch.io/2d-pixel-art-portal-sprites)                          |
+| Surface Backgrounds       | [craftpix.net — Free Fantasy 2D Battlegrounds](https://craftpix.net/freebies/free-pixel-art-fantasy-2d-battlegrounds/)      |
+| Electric Chain / Shock FX | [frostwindz.itch.io — Pixel Art Lightning Animations](https://frostwindz.itch.io/pixel-art-skill-animations-lightning)      |
 
 ### Sound Effects
 
-| File | Source |
-|---|---|
-| `slime_die.wav` | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-hurt-sound-435314/) |
-| `ShadowWalker_die.wav` | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-slap-hurt-pain-sound-effect-262618/) |
-| `BerserkerOrc_die.wav` | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-small-monster-attack-195712/) |
-| `Healer_die.wav` | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-heal-sound-2-409138/) |
-| `ShieldGuardian_die.wav` | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-falling-rock-105396/) |
-| `Shield_die.wav` | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-shield-guard-6963/) |
-| `ghost_die.wav` | [freesound.org](https://freesound.org/people/guilledcf/sounds/832370/) |
-| `snake_die.wav` | [freesound.org](https://freesound.org/search/?q=snake) |
-| `background.wav` | [incompetech.com — Dentaneosuchus Hunt](https://incompetech.com/music/royalty-free/music.html) |
+| File                     | Source                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `slime_die.wav`          | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-hurt-sound-435314/)                  |
+| `ShadowWalker_die.wav`   | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-slap-hurt-pain-sound-effect-262618/) |
+| `BerserkerOrc_die.wav`   | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-small-monster-attack-195712/)        |
+| `Healer_die.wav`         | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-heal-sound-2-409138/)                |
+| `ShieldGuardian_die.wav` | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-falling-rock-105396/)                |
+| `Shield_die.wav`         | [pixabay.com](https://pixabay.com/sound-effects/film-special-effects-shield-guard-6963/)                  |
+| `ghost_die.wav`          | [freesound.org](https://freesound.org/people/guilledcf/sounds/832370/)                                    |
+| `snake_die.wav`          | [freesound.org](https://freesound.org/search/?q=snake)                                                    |
+| `background.wav`         | [incompetech.com — Dentaneosuchus Hunt](https://incompetech.com/music/royalty-free/music.html)            |
 
 ---
 
