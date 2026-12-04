@@ -1333,6 +1333,21 @@ public class GameWindow extends JFrame
 
     @Override
     public void keyPressed(KeyEvent e) {
+
+        if (state == GameState.NAME_ENTRY) {
+            if (e.getKeyCode() == KeyEvent.VK_BACK_SPACE) {
+                if (nameEntryInput.length() > 0) {
+                    nameEntryInput.deleteCharAt(nameEntryInput.length() - 1);
+                }
+                return;
+            }
+
+            if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+                submitNameEntry();
+                return;
+            }
+        }
+
         switch (e.getKeyCode()) {
             case KeyEvent.VK_ESCAPE -> {
                 if (state == GameState.PLAYING)
@@ -1391,12 +1406,6 @@ public class GameWindow extends JFrame
 
         if (c == KeyEvent.VK_ENTER) {
             submitNameEntry();
-            return;
-        }
-
-        if (c == KeyEvent.VK_BACK_SPACE) {
-            if (nameEntryInput.length() > 0)
-                nameEntryInput.deleteCharAt(nameEntryInput.length() - 1);
             return;
         }
 
