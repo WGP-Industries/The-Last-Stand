@@ -8,7 +8,7 @@
 ![Waves](https://img.shields.io/badge/Waves-15-red?style=for-the-badge)
 ![Bullet Types](https://img.shields.io/badge/Bullet%20Types-9-purple?style=for-the-badge)
 
-> A 2D wave-based shooter built in Java. Protect the treasure, eliminate enemies, and master nine unique projectile types across fifteen escalating waves.
+> A 2D wave-based shooter built in Java. Protect the treasure, eliminate enemies, and master nine unique projectile types across fifteen escalating waves, or survive as long as you can in Endless mode.
 
 ---
 
@@ -22,18 +22,21 @@
 6. [Bullet Types](#bullet-types)
 7. [Underground System](#underground-system)
 8. [Wave and Level Progression](#wave-and-level-progression)
-9. [Architecture](#architecture)
-10. [Project Structure](#project-structure)
-11. [Getting Started](#getting-started)
-12. [Asset Credits](#asset-credits)
+9. [Game Modes](#game-modes)
+10. [Menus, Settings and Leaderboard](#menus-settings-and-leaderboard)
+11. [Architecture](#architecture)
+12. [Project Structure](#project-structure)
+13. [Getting Started](#getting-started)
+14. [Asset Credits](#asset-credits)
 
 ---
 
 ## Overview
+
 <img width="1192" height="662" alt="Image" src="https://github.com/user-attachments/assets/bf065601-c321-4da1-89e2-d654fcf78352" />
 The Last Stand is a 2D wave survival game built entirely in Java using Swing for rendering. Inspired by survival modes such as Terraria's Old One's Army, the player defends a central treasure chest against waves of monsters advancing from both sides of a scrolling battlefield. The core loop demands that the player read each enemy type, select the appropriate projectile, and manage positioning across both the surface and an underground zone.
 
-The game ships with nine enemy types, nine projectile types with distinct mechanics, a parallax scrolling surface environment, a procedurally decorated underground dungeon, portal-based enemy spawning, a coin economy tied to damage upgrades, and a save/load system that persists progress between sessions.
+The game ships with nine enemy types, nine projectile types with distinct mechanics, a parallax scrolling surface environment, a procedurally decorated underground dungeon, portal-based enemy spawning, a coin economy tied to damage upgrades, four game modes, a top 10 leaderboard, adjustable audio, and a save/load system that persists progress between sessions.
 
 ---
 
@@ -50,9 +53,11 @@ The game ships with nine enemy types, nine projectile types with distinct mechan
 
 The player spawns near the treasure at the center of the map. Enemies emerge from portals distributed across the level and march toward the treasure. Each wave increases in enemy count, variety, and speed. Every third wave marks the end of a level, at which point a summary screen displays unlocked bullet types before the next level begins.
 
-When the treasure's HP reaches zero the game ends in defeat. Surviving all fifteen waves across five levels triggers a win.
+When the treasure's HP reaches zero the game ends in defeat. In Easy, Medium and Hard, surviving all fifteen waves across five levels triggers a win. Your score is the number of monsters killed.
 
-Between waves the player may descend underground by pressing Shift. The underground contains health packs that restore treasure HP and damage packs that permanently amplify the player's attack power in exchange for coins earned from kills. Returning to the surface resumes combat.
+At any point during play, the player may descend underground by pressing Shift. The underground contains health packs that restore treasure HP and damage packs that permanently amplify the player's attack power in exchange for coins earned from kills. Combat on the surface continues while you are below, so do not stay too long.
+
+A single-row bar at the top of the screen shows the wave, level, score, coins, damage multiplier (once upgraded) and selected bullet.
 
 ---
 
@@ -67,6 +72,7 @@ Between waves the player may descend underground by pressing Shift. The undergro
 | `1` through `9`     | Switch bullet type           |
 | `Shift`             | Toggle underground / surface |
 | `Escape`            | Pause / resume               |
+| `Enter`             | Submit high score name       |
 
 ---
 
@@ -122,9 +128,9 @@ Pressing `Shift` during gameplay initiates a transition animation and moves the 
 
 The underground is a hand-decorated cavern with animated torch lights and floating glowing particles. It contains two categories of pickup:
 
-**Health Packs** are scattered at four fixed positions across the world. Walking over one heals the treasure by 75 HP and removes the pack. If all four are collected, a respawn timer begins and restores them after 360 ticks. A countdown is displayed when packs are absent.
+**Health Packs** are scattered at four fixed positions across the world. Walking over one heals the treasure by 75 HP and removes the pack. If all four are collected, a respawn timer begins and restores them after 360 ticks (about 18 seconds). A countdown is displayed when packs are absent.
 
-**Damage Packs** are tiered upgrades (Bronze, Silver, Gold) that permanently multiply the player's bullet damage. Each has a coin cost deducted from the player's total on collection. Purchased packs become unavailable for the rest of the session.
+**Damage Packs** are tiered upgrades (Bronze, Silver, Gold) that multiply the player's bullet damage for the rest of the run. Each has a coin cost deducted from the player's total on collection. Purchased packs become unavailable for the rest of the run.
 
 Bullets fired on the surface are cleared upon descending, and the player loses access to platform collision while underground.
 
@@ -134,11 +140,35 @@ Bullets fired on the surface are cleared upon descending, and the player loses a
 
 The game is divided into five levels, each comprising three waves, for a total of fifteen waves. The `WaveManager` maintains the ordered list of waves, the set of unlocked enemies, and the set of unlocked bullet types. Each call to `nextWave` advances the internal pointer and returns a `SpawnData` object describing the current wave number, level, and list of monster classes to spawn.
 
-Enemy spawning is portal-based from Level 2 onward. Monsters are placed in a queue and released one at a time every 35 ticks, preventing frame-rate spikes from simultaneous instantiation. Each monster is assigned a portal at random and directed toward the treasure on spawn.
+Enemy spawning is portal-based. Monsters are placed in a queue and released one at a time at an interval set by the game mode, preventing frame-rate spikes from simultaneous instantiation. Each monster is assigned a portal at random and directed toward the treasure on spawn.
 
-From Level 3 onward, Split Slimes can fall from above the visible area onto the player's current camera position. The drop interval decreases with each level, increasing surface pressure.
+From Level 3 onward, Split Slimes can fall from above the visible area onto the player's current camera position. The game checks for a drop more often as levels rise.
 
-Upon completing every third wave a `LEVEL_COMPLETE` screen appears, listing the current score, coins, and all bullet types unlocked so far. Progress is written to `data/save.dat` at this point. On the main menu a Continue button appears when a save file is present, allowing the player to resume from the last completed level.
+Upon completing every third wave a `LEVEL_COMPLETE` screen appears, listing the current score, coins, and all bullet types unlocked so far. Progress is written to `data/save.dat` at this point. On the main menu a Continue button appears when a save file is present, allowing the player to resume from the last completed level. The save stores the wave, score, level and game mode. Coins and damage upgrades are not saved.
+
+---
+
+## Game Modes
+
+Choose a mode after pressing Start Game.
+
+| Mode    | Monsters per wave | Spawn interval    |
+| ------- | ----------------- | ----------------- |
+| Easy    | 0.7x              | 50 ticks (2.5 s)  |
+| Medium  | 1x                | 35 ticks (1.75 s) |
+| Hard    | 1.5x              | 22 ticks (1.1 s)  |
+| Endless | 1x, growing       | 35 ticks (1.75 s) |
+
+Endless continues past wave 15, with waves that keep getting larger.
+
+---
+
+## Menus, Settings and Leaderboard
+
+- **Main menu:** Continue (when a save exists), Start Game, Exit, Ranks and Settings.
+- **Pause menu:** Resume, Settings, Main Menu and Exit.
+- **Settings:** separate music and sound effect volume, using the sliders or the `-` / `+` buttons. The mute buttons drop a slider to 0% and restore it when pressed again.
+- **Leaderboard:** the top 10 scores with names and dates. A qualifying score prompts for a name of up to 12 characters.
 
 ---
 
@@ -148,11 +178,13 @@ The codebase follows a layered object-oriented design with the Java sources orga
 
 **`app.GameApplication`** is the entry point. It instantiates `ui.GameWindow` and launches the game.
 
-**`ui.GameWindow`** is the central controller. It owns the game loop, entity collections, input handling, state transitions (`MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, `GAME_OVER`, `WIN`), double-buffered rendering, and camera tracking.
+**`ui.GameWindow`** is the central controller. It owns the game loop, entity collections, input handling, state transitions (`MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, `GAME_OVER`, `WIN`, `NAME_ENTRY`, `LEADERBOARD`, `SETTINGS`, `MODE_SELECT`), double-buffered rendering, and camera tracking.
 
 **`entities.monsters.Monster`** is the abstract monster base class. It defines movement, HP, damage handling, bounding rectangles, and shared monster references used by healers and electric chain effects.
 
 **`entities.bullets.Bullet`** is the abstract bullet base class. It defines velocity, active state, previous position tracking for swept collision, and `onHit()` behavior. `entities.bullets.AnimatedBullet` extends this with sprite animation support.
+
+**`ui.HighScoreManager`** stores and ranks high scores.
 
 **`world.WaveManager`** drives level and wave progression, enemy unlocking, and bullet type availability.
 
@@ -183,6 +215,8 @@ app.GameApplication
 
 ```
 project-root/
+├── fonts/
+│   └── PressStart2P-Regular.ttf
 ├── data/
 │   └── save.dat               Auto-generated on level completion
 ├── images/                    Sprite sheets and game art assets
@@ -216,41 +250,40 @@ project-root/
 │   │   ├── ImageFX.java
 │   │   └── MonsterTintFX.java
 │   └── entities/
-│       ├── AnimatedBullet.java
-│       ├── BasicBullet.java
-│       ├── Bullet.java
-│       ├── BulletType.java
 │       ├── DamagePack.java
-│       ├── FireBullet.java
-│       ├── FreezeBullet.java
 │       ├── HealthPack.java
-│       ├── ImageBullet.java
-│       ├── ElectricBullet.java
-│       ├── ExplosiveBullet.java
-│       ├── PiercingBullet.java
 │       ├── Player.java
 │       ├── Portal.java
-│       ├── RapidBullet.java
 │       ├── Shield.java
-│       ├── ShieldGuardian.java
-│       ├── Snake.java
-│       ├── SplitSlime.java
-│       ├── SpiritBullet.java
-│       ├── TeleportBullet.java
 │       ├── Treasure.java
-│       ├── monsters/
-│       │   ├── ArmoredTurtle.java
-│       │   ├── BerserkerOrc.java
-│       │   ├── FireImp.java
-│       │   ├── Ghost.java
-│       │   ├── Healer.java
-│       │   ├── MiniSlime.java
-│       │   ├── Monster.java
-│       │   ├── ShadowWalker.java
-│       │   ├── SplitSlime.java
-│       │   ├── projectiles/
-│       │   │   └── Fireball.java
-│       │   └── Snake.java
+│       ├── bullets/
+│       │   ├── AnimatedBullet.java
+│       │   ├── BasicBullet.java
+│       │   ├── Bullet.java
+│       │   ├── BulletType.java
+│       │   ├── ElectricBullet.java
+│       │   ├── ExplosiveBullet.java
+│       │   ├── FireBullet.java
+│       │   ├── FreezeBullet.java
+│       │   ├── ImageBullet.java
+│       │   ├── PiercingBullet.java
+│       │   ├── RapidBullet.java
+│       │   ├── SpiritBullet.java
+│       │   └── TeleportBullet.java
+│       └── monsters/
+│           ├── ArmoredTurtle.java
+│           ├── BerserkerOrc.java
+│           ├── FireImp.java
+│           ├── Ghost.java
+│           ├── Healer.java
+│           ├── MiniSlime.java
+│           ├── Monster.java
+│           ├── ShadowWalker.java
+│           ├── ShieldGuardian.java
+│           ├── Snake.java
+│           ├── SplitSlime.java
+│           └── projectiles/
+│               └── Fireball.java
 ```
 
 ---
@@ -259,21 +292,21 @@ project-root/
 
 **Requirements:** Java 17 or later. No external libraries or build tools are required.
 
+Run both commands from the project root, the folder containing `images/`, `sounds/` and `fonts/`.
+
 **Compile:**
 
 ```bash
-cd src
-javac app/GameApplication.java
+javac -d out -sourcepath src src/app/GameApplication.java
 ```
 
 **Run:**
 
 ```bash
-cd src
-java app.GameApplication
+java -cp out app.GameApplication
 ```
 
-The game window opens at 960×540 pixels and is not resizable. All assets are loaded relative to the working directory, so the command must be run from the project root where `images/` and `sounds/` are located.
+The game window opens at 960×540 pixels and is not resizable. All assets are loaded relative to the working directory. If you see `Pixel font not loaded`, check that `fonts/PressStart2P-Regular.ttf` exists in the project root.
 
 **Save data** is written to `data/save.dat` automatically at the end of each level. Delete this file to clear saved progress.
 
@@ -300,6 +333,10 @@ The game window opens at 960×540 pixels and is not resizable. All assets are lo
 | Surface Backgrounds       | [craftpix.net — Free Fantasy 2D Battlegrounds](https://craftpix.net/freebies/free-pixel-art-fantasy-2d-battlegrounds/)      |
 | Electric Chain / Shock FX | [frostwindz.itch.io — Pixel Art Lightning Animations](https://frostwindz.itch.io/pixel-art-skill-animations-lightning)      |
 
+### Font
+
+[Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P), licensed under the SIL Open Font License.
+
 ### Sound Effects
 
 | File                     | Source                                                                                                    |
@@ -320,4 +357,4 @@ The game window opens at 960×540 pixels and is not resizable. All assets are lo
 
 The source code in this repository is released under the [MIT License](LICENSE).
 
-The third-party sprites and audio files located in the `images/` and `sounds/` directories are not covered by this license. Each asset retains the terms of its original author or distributor, as listed in the [Asset Credits](#asset-credits) section above.
+The third-party sprites, audio files and font located in the `images/`, `sounds/` and `fonts/` directories are not covered by this license. Each asset retains the terms of its original author or distributor, as listed in the [Asset Credits](#asset-credits) section above.
