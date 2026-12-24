@@ -1,11 +1,8 @@
 package world;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+import entities.bullets.BulletType;
 import entities.monsters.ArmoredTurtle;
 import entities.monsters.BerserkerOrc;
-import entities.bullets.BulletType;
 import entities.monsters.Ghost;
 import entities.monsters.Healer;
 import entities.monsters.Monster;
@@ -13,6 +10,9 @@ import entities.monsters.ShadowWalker;
 import entities.monsters.ShieldGuardian;
 import entities.monsters.Snake;
 import entities.monsters.SplitSlime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
 
 // Handles wave progression and unlocks
 public class WaveManager {
@@ -21,6 +21,7 @@ public class WaveManager {
 
     private int currentWave = 0;
     private int currentLevel = 1;
+    private boolean endless = false;
     private final Random random = new Random();
 
     private final List<Class<? extends Monster>> unlockedMonsters = new ArrayList<>();
@@ -39,7 +40,7 @@ public class WaveManager {
     }
 
     public boolean isFinished() {
-        return currentWave >= TOTAL_WAVES;
+        return !endless && currentWave >= TOTAL_WAVES;
     }
 
     public List<BulletType> getUnlockedBullets() {
@@ -48,6 +49,10 @@ public class WaveManager {
 
     public List<Class<? extends Monster>> getUnlockedMonsters() {
         return unlockedMonsters;
+    }
+
+    public void setEndless(boolean endless) {
+        this.endless = endless;
     }
 
     // Reset progression

@@ -27,9 +27,11 @@ import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.*;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import javax.swing.*;
 import util.ImageManager;
@@ -44,10 +46,26 @@ public class GameWindow extends JFrame
         implements Runnable, KeyListener, MouseListener, MouseMotionListener {
 
     private enum GameState {
-        MENU, PLAYING, PAUSED, GAME_OVER, WIN, LEVEL_COMPLETE, NAME_ENTRY, LEADERBOARD, SETTINGS
+        MENU, PLAYING, PAUSED, GAME_OVER, WIN, LEVEL_COMPLETE, NAME_ENTRY, LEADERBOARD, SETTINGS, MODE_SELECT
     }
 
     private volatile GameState state = GameState.MENU;
+
+    private enum Mode {
+        EASY(0.7, 50), MEDIUM(1.0, 35), HARD(1.5, 22), ENDLESS(1.0, 35);
+
+        final double waveSize; // multiplier on monsters per wave
+        final int spawnInterval; // ticks between monsters
+
+        Mode(double waveSize, int spawnInterval) {
+            this.waveSize = waveSize;
+            this.spawnInterval = spawnInterval;
+        }
+    }
+
+    private Mode mode = Mode.MEDIUM;
+    private final Map<String, BufferedImage> buttonImages = new HashMap<>();
+    private static final Font PIXEL_FONT = loadPixelFont();
 
     private static final int W = WorldConfig.VIEW_W;
     private static final int H = WorldConfig.VIEW_H;
@@ -126,33 +144,37 @@ public class GameWindow extends JFrame
     // portal stuff
     private final LinkedList<Monster> spawnQueue = new LinkedList<>();
     private int spawnTickTimer = 0;
-    private static final int SPAWN_INTERVAL = 35; // ticks between each monster
     private ArrayList<Portal> portals = new ArrayList<>();
 
-    private static final Rectangle BTN_MENU_START = new Rectangle(380, 234, 200, 50);
-    private static final Rectangle BTN_MENU_EXIT = new Rectangle(380, 304, 200, 50);
-    private static final Rectangle BTN_PAUSE_RESUME = new Rectangle(380, 190, 200, 50);
-    private static final Rectangle BTN_PAUSE_SETTINGS = new Rectangle(380, 255, 200, 50);
-    private static final Rectangle BTN_PAUSE_MENU = new Rectangle(380, 320, 200, 50);
-    private static final Rectangle BTN_PAUSE_EXIT = new Rectangle(380, 385, 200, 50);
-    private static final Rectangle BTN_END_MENU = new Rectangle(380, 270, 200, 50);
-    private static final Rectangle BTN_END_EXIT = new Rectangle(380, 340, 200, 50);
-    private static final Rectangle BTN_LEVEL_CONTINUE = new Rectangle(280, 315, 160, 45);
-    private static final Rectangle BTN_LEVEL_MENU = new Rectangle(510, 315, 160, 45);
-    private static final Rectangle BTN_MENU_CONTINUE = new Rectangle(380, 176, 200, 50);
-    private static final Rectangle BTN_MENU_LEADERBOARD = new Rectangle(380, 374, 200, 50);
-    private static final Rectangle BTN_MENU_SETTINGS = new Rectangle(380, 444, 200, 50);
-    private static final Rectangle BTN_END_LEADERBOARD = new Rectangle(380, 410, 200, 50);
-    private static final Rectangle BTN_LEADERBOARD_BACK = new Rectangle(380, 470, 200, 50);
-    private static final Rectangle BTN_NAME_SUBMIT = new Rectangle(380, 300, 200, 50);
+    private static final Rectangle BTN_MENU_START = new Rectangle(412, 236, 136, 54);
+    private static final Rectangle BTN_MENU_EXIT = new Rectangle(412, 302, 136, 54);
+    private static final Rectangle BTN_PAUSE_RESUME = new Rectangle(412, 190, 136, 54);
+    private static final Rectangle BTN_PAUSE_SETTINGS = new Rectangle(412, 255, 136, 54);
+    private static final Rectangle BTN_PAUSE_MENU = new Rectangle(412, 320, 136, 54);
+    private static final Rectangle BTN_PAUSE_EXIT = new Rectangle(412, 385, 136, 54);
+    private static final Rectangle BTN_END_MENU = new Rectangle(412, 270, 136, 54);
+    private static final Rectangle BTN_END_EXIT = new Rectangle(412, 340, 136, 54);
+    private static final Rectangle BTN_LEVEL_CONTINUE = new Rectangle(292, 310, 136, 54);
+    private static final Rectangle BTN_LEVEL_MENU = new Rectangle(532, 310, 136, 54);
+    private static final Rectangle BTN_MENU_CONTINUE = new Rectangle(412, 172, 136, 54);
+    private static final Rectangle BTN_MENU_LEADERBOARD = new Rectangle(412, 368, 136, 54);
+    private static final Rectangle BTN_MENU_SETTINGS = new Rectangle(412, 434, 136, 54);
+    private static final Rectangle BTN_END_LEADERBOARD = new Rectangle(412, 410, 136, 54);
+    private static final Rectangle BTN_LEADERBOARD_BACK = new Rectangle(430, 455, 100, 74);
+    private static final Rectangle BTN_NAME_SUBMIT = new Rectangle(412, 300, 136, 54);
 
     // Settings screen controls
-    private static final Rectangle BTN_SETTINGS_MUSIC_MINUS = new Rectangle(340, 200, 40, 40);
-    private static final Rectangle BTN_SETTINGS_MUSIC_PLUS = new Rectangle(580, 200, 40, 40);
-    private static final Rectangle BTN_SETTINGS_SFX_MINUS = new Rectangle(340, 280, 40, 40);
-    private static final Rectangle BTN_SETTINGS_SFX_PLUS = new Rectangle(580, 280, 40, 40);
-    private static final Rectangle BTN_SETTINGS_MUTE = new Rectangle(380, 350, 200, 50);
-    private static final Rectangle BTN_SETTINGS_BACK = new Rectangle(380, 470, 200, 50);
+    private static final Rectangle BTN_SETTINGS_MUSIC_MINUS = new Rectangle(300, 206, 68, 27);
+    private static final Rectangle BTN_SETTINGS_MUSIC_PLUS = new Rectangle(670, 206, 68, 27);
+    private static final Rectangle BTN_SETTINGS_SFX_MINUS = new Rectangle(300, 286, 68, 27);
+    private static final Rectangle BTN_SETTINGS_SFX_PLUS = new Rectangle(670, 286, 68, 27);
+    private static final Rectangle BTN_SETTINGS_MUTE_MUSIC = new Rectangle(370, 345, 100, 74);
+    private static final Rectangle BTN_SETTINGS_MUTE_SFX = new Rectangle(490, 345, 100, 74);
+    private static final Rectangle BTN_EASY = new Rectangle(412, 170, 136, 54);
+    private static final Rectangle BTN_MEDIUM = new Rectangle(412, 240, 136, 54);
+    private static final Rectangle BTN_HARD = new Rectangle(412, 310, 136, 54);
+    private static final Rectangle BTN_ENDLESS = new Rectangle(412, 380, 136, 54);
+    private static final Rectangle BTN_SETTINGS_BACK = new Rectangle(430, 455, 100, 74);
     private static final float VOLUME_STEP = 0.1f;
 
     // Draggable volume slider tracks (must match the geometry used in
@@ -170,7 +192,8 @@ public class GameWindow extends JFrame
     private boolean hEndLeaderboard, hLeaderboardBack, hNameSubmit;
     private boolean hSettingsMusicMinus, hSettingsMusicPlus;
     private boolean hSettingsSfxMinus, hSettingsSfxPlus;
-    private boolean hSettingsMute, hSettingsBack;
+    private boolean hSettingsMuteMusic, hSettingsMuteSfx, hSettingsBack;
+    private boolean hEasy, hMedium, hHard, hEndless;
 
     public GameWindow() {
         super("Last Stand");
@@ -286,6 +309,12 @@ public class GameWindow extends JFrame
         }
     }
 
+    private void startMode(Mode chosen) {
+        mode = chosen;
+        waveManager.setEndless(mode == Mode.ENDLESS);
+        startGame();
+    }
+
     public void stopGame() {
         state = GameState.MENU;
         gameStarted = false;
@@ -392,7 +421,7 @@ public class GameWindow extends JFrame
         if (spawnQueue.isEmpty())
             return;
         spawnTickTimer++;
-        if (spawnTickTimer >= SPAWN_INTERVAL) {
+        if (spawnTickTimer >= mode.spawnInterval) {
             spawnTickTimer = 0;
             Monster m = spawnQueue.poll();
             if (m != null) {
@@ -603,6 +632,7 @@ public class GameWindow extends JFrame
         Graphics2D g = (Graphics2D) offscreen.getGraphics();
         g.setTransform(new java.awt.geom.AffineTransform()); // reset every frame
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
 
         switch (state) {
             case MENU -> {
@@ -634,6 +664,7 @@ public class GameWindow extends JFrame
             case NAME_ENTRY -> drawNameEntry(g);
             case LEADERBOARD -> drawLeaderboard(g);
             case SETTINGS -> drawSettings(g);
+            case MODE_SELECT -> drawModeSelect(g);
         }
 
         g.dispose();
@@ -803,11 +834,11 @@ public class GameWindow extends JFrame
 
         if (healthPacks.isEmpty() && healthPackRespawnTimer > 0) {
             int secsLeft = (HEALTH_PACK_RESPAWN - healthPackRespawnTimer) / 20 + 1;
-            g.setFont(new Font("Arial", Font.BOLD, 12));
-            g.setColor(new Color(255, 160, 80, 200));
+            g.setFont(hud(18));
+            g.setColor(new Color(255, 180, 100));
             String msg = "Health packs respawning in " + secsLeft + "s";
             FontMetrics fm = g.getFontMetrics();
-            g.drawString(msg, (int) camX + (W - fm.stringWidth(msg)) / 2, H - 80);
+            drawShadowed(g, msg, (int) camX + (W - fm.stringWidth(msg)) / 2, H - 86);
         }
     }
 
@@ -858,48 +889,88 @@ public class GameWindow extends JFrame
     }
 
     private void drawHUD(Graphics2D g) {
-        g.setColor(new Color(0, 0, 0, 175));
-        g.fillRect(0, 0, W, 28);
-        g.setFont(new Font("Arial", Font.BOLD, 13));
-        g.setColor(Color.WHITE);
-        g.drawString(waveLabel.getText(), 8, 19);
-        g.drawString(scoreLabel.getText(), 180, 19);
-
-        g.setColor(new Color(255, 215, 0));
-        g.drawString("⬤ " + coins + " coins", 300, 19);
-
-        if (player != null && player.getDamageMultiplier() > 1.01f) {
-            g.setColor(new Color(255, 100, 100));
-            g.drawString("DMG x" + String.format("%.2f", player.getDamageMultiplier()), 390, 19);
-        }
-
-        g.setColor(Color.WHITE);
-        g.drawString(bulletLabel.getText(), 490, 19);
-
-        if (underground) {
-            g.setColor(new Color(140, 210, 255));
-            g.drawString("▼ UNDERGROUND  [SHIFT: Surface]", 680, 19);
-        } else {
-            g.setColor(new Color(180, 180, 180));
-            g.drawString("SHIFT: Underground", 680, 19);
-        }
-
-        g.setColor(Color.WHITE);
-        g.drawString("ESC", W - 40, 19);
+        drawTopBar(g);
 
         if (System.currentTimeMillis() < shopMessageExpiry && !shopMessage.isEmpty()) {
-            g.setFont(new Font("Arial", Font.BOLD, 15));
+            g.setFont(hud(18));
             g.setColor(shopMessageColor);
             FontMetrics fm = g.getFontMetrics();
-            g.drawString(shopMessage, (W - fm.stringWidth(shopMessage)) / 2, H - 18);
+            drawShadowed(g, shopMessage, (W - fm.stringWidth(shopMessage)) / 2, H - 10);
         }
 
         if (underground && transitionTicks == 0) {
-            g.setFont(new Font("Arial", Font.PLAIN, 12));
+            g.setFont(hud(18));
             g.setColor(new Color(190, 160, 90, 200));
-            String hint = "Walk over Health Packs to heal Treasure  |  Walk over Damage Packs to buy buffs";
             FontMetrics fm = g.getFontMetrics();
-            g.drawString(hint, (W - fm.stringWidth(hint)) / 2, H - 34);
+            String heal = "Walk over Health Packs to heal Treasure";
+            String buy = "Walk over Damage Packs to buy buffs";
+            g.setColor(new Color(255, 230, 160));
+            drawShadowed(g, heal, (W - fm.stringWidth(heal)) / 2, H - 58);
+            drawShadowed(g, buy, (W - fm.stringWidth(buy)) / 2, H - 35);
+        }
+    }
+
+    // Clear bold font for text that has to be read during play
+    private static Font hud(int size) {
+        return new Font("SansSerif", Font.BOLD, size);
+    }
+
+    // Text with a dark drop shadow so it shows up on any background
+    private void drawShadowed(Graphics2D g, String text, int x, int y) {
+        Color color = g.getColor();
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(Color.BLACK);
+        g.drawString(text, x + 2, y + 2);
+        g.setColor(color);
+        g.drawString(text, x, y);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+    }
+
+    // One-row header: measures each item and spaces them evenly across the screen
+    private void drawTopBar(Graphics2D g) {
+        g.setColor(new Color(0, 0, 0, 190));
+        g.fillRect(0, 0, W, 40);
+
+        List<String> texts = new ArrayList<>();
+        List<Color> colors = new ArrayList<>();
+
+        texts.add(waveLabel.getText().replace(":", "").replace("  |  Level", "  Lv"));
+        colors.add(Color.WHITE);
+        texts.add(scoreLabel.getText().replace(":", ""));
+        colors.add(Color.WHITE);
+        texts.add("Coins " + coins);
+        colors.add(new Color(255, 215, 0));
+        if (player != null && player.getDamageMultiplier() > 1.01f) {
+            texts.add("DMG x" + String.format("%.2f", player.getDamageMultiplier()));
+            colors.add(new Color(255, 120, 120));
+        }
+        String bullet = bulletLabel.getText().replace("Bullet: ", "").replace("  [1-9]", " [1-9]")
+                .replace(" (locked!) [1-9]", " LOCKED");
+        texts.add(bullet);
+        colors.add(new Color(150, 230, 150));
+        texts.add(underground ? "SHIFT: Surface" : "SHIFT: Under");
+        colors.add(underground ? new Color(140, 210, 255) : new Color(200, 200, 200));
+        texts.add("ESC");
+        colors.add(Color.WHITE);
+
+        // start big, and only shrink if a long line would not fit
+        int size = 20;
+        FontMetrics fm;
+        int used;
+        do {
+            g.setFont(hud(size--));
+            fm = g.getFontMetrics();
+            used = 0;
+            for (String t : texts)
+                used += fm.stringWidth(t);
+        } while (size >= 12 && used > W - 24 - 16 * (texts.size() - 1));
+        double gap = (W - 24 - used) / (double) (texts.size() - 1);
+
+        double x = 12;
+        for (int i = 0; i < texts.size(); i++) {
+            g.setColor(colors.get(i));
+            drawShadowed(g, texts.get(i), (int) x, 27);
+            x += fm.stringWidth(texts.get(i)) + gap;
         }
     }
 
@@ -924,67 +995,73 @@ public class GameWindow extends JFrame
             g.fillRect(0, H - 85, W, 85);
         }
 
-        g.setFont(new Font("Arial", Font.BOLD, 54));
+        g.setFont(pixel(40));
         g.setColor(new Color(255, 220, 0));
         drawCentred(g, "The Last Stand", 90);
 
-        g.setFont(new Font("Arial", Font.ITALIC, 18));
+        g.setFont(pixel(12));
         g.setColor(new Color(200, 200, 200));
         drawCentred(g, "Defeat the monsters! Protect the treasure. Explore the underground!", 122);
 
-        g.setFont(new Font("Arial", Font.BOLD, 15));
+        g.setFont(pixel(8));
         g.setColor(new Color(140, 140, 140));
 
         int[] save = loadProgress();
         if (save != null) {
-            g.setFont(new Font("Arial", Font.BOLD, 14));
-            g.setColor(new Color(255, 120, 180));
-            drawCentred(g, "Saved: Wave " + save[0] + "  |  Score " + save[1] + "  |  Level " + save[2], 153);
-            drawBtn(g, BTN_MENU_CONTINUE, "Continue", hMenuContinue, new Color(50, 70, 135), new Color(70, 105, 195));
+            g.setFont(pixel(16));
+            String info = "Saved: Wave " + save[0] + "  |  Score " + save[1] + "  |  Level " + save[2];
+            int infoW = g.getFontMetrics().stringWidth(info) + 28;
+            g.setColor(new Color(20, 14, 8, 215));
+            g.fillRoundRect((W - infoW) / 2, 134, infoW, 30, 10, 10);
+            g.setColor(new Color(255, 236, 170));
+            drawCentred(g, info, 157);
+            drawBtn(g, BTN_MENU_CONTINUE, "continue", "Continue", hMenuContinue, new Color(50, 70, 135),
+                    new Color(70, 105, 195));
         }
 
-        drawBtn(g, BTN_MENU_START, "Start Game", hMenuStart, new Color(30, 120, 30), new Color(50, 190, 50));
-        drawBtn(g, BTN_MENU_EXIT, "Exit", hMenuExit, new Color(120, 30, 30), new Color(190, 50, 50));
-        drawBtn(g, BTN_MENU_LEADERBOARD, "Leaderboard", hMenuLeaderboard,
+        drawBtn(g, BTN_MENU_START, "start", "Start Game", hMenuStart, new Color(30, 120, 30), new Color(50, 190, 50));
+        drawBtn(g, BTN_MENU_EXIT, "exit", "Exit", hMenuExit, new Color(120, 30, 30), new Color(190, 50, 50));
+        drawBtn(g, BTN_MENU_LEADERBOARD, "rank", "Ranks", hMenuLeaderboard,
                 new Color(120, 90, 20), new Color(190, 150, 40));
-        drawBtn(g, BTN_MENU_SETTINGS, "Settings", hMenuSettings,
+        drawBtn(g, BTN_MENU_SETTINGS, "settings", "Settings", hMenuSettings,
                 new Color(80, 80, 90), new Color(120, 120, 135));
     }
 
     private void drawPauseOverlay(Graphics2D g) {
         g.setColor(new Color(0, 0, 0, 180));
         g.fillRect(0, 0, W, H);
-        g.setFont(new Font("Arial", Font.BOLD, 50));
+        g.setFont(pixel(32));
         g.setColor(Color.WHITE);
         drawCentred(g, "PAUSED", 160);
-        drawBtn(g, BTN_PAUSE_RESUME, "Resume", hPauseResume, new Color(30, 120, 30), new Color(50, 190, 50));
-        drawBtn(g, BTN_PAUSE_SETTINGS, "Settings", hPauseSettings, new Color(80, 80, 90), new Color(120, 120, 135));
-        drawBtn(g, BTN_PAUSE_MENU, "Main Menu", hPauseMenu, new Color(50, 70, 135), new Color(70, 105, 195));
-        drawBtn(g, BTN_PAUSE_EXIT, "Exit", hPauseExit, new Color(120, 30, 30), new Color(190, 50, 50));
+        drawBtn(g, BTN_PAUSE_RESUME, "resume", "Resume", hPauseResume, new Color(30, 120, 30), new Color(50, 190, 50));
+        drawBtn(g, BTN_PAUSE_SETTINGS, "settings", "Settings", hPauseSettings, new Color(80, 80, 90),
+                new Color(120, 120, 135));
+        drawBtn(g, BTN_PAUSE_MENU, "menu", "Main Menu", hPauseMenu, new Color(50, 70, 135), new Color(70, 105, 195));
+        drawBtn(g, BTN_PAUSE_EXIT, "exit", "Exit", hPauseExit, new Color(120, 30, 30), new Color(190, 50, 50));
     }
 
     private void drawEndScreen(Graphics2D g, boolean won) {
         drawFrostedBackground(g, lastGameFrame, won ? new Color(5, 25, 5, 175) : new Color(25, 5, 5, 175));
-        g.setFont(new Font("Arial", Font.BOLD, 58));
+        g.setFont(pixel(40));
         g.setColor(won ? new Color(50, 230, 50) : new Color(230, 50, 50));
         drawCentred(g, won ? "YOU WIN!" : "GAME OVER", 151);
-        g.setFont(new Font("Arial", Font.PLAIN, 22));
+        g.setFont(pixel(16));
         g.setColor(Color.WHITE);
         drawCentred(g, scoreLabel.getText() + "   |   Wave: " + currentWave, 209);
-        drawBtn(g, BTN_END_MENU, "Main Menu", hEndMenu, new Color(50, 70, 135), new Color(70, 105, 195));
-        drawBtn(g, BTN_END_EXIT, "Exit", hEndExit, new Color(120, 30, 30), new Color(190, 50, 50));
-        drawBtn(g, BTN_END_LEADERBOARD, "Leaderboard", hEndLeaderboard,
+        drawBtn(g, BTN_END_MENU, "menu", "Main Menu", hEndMenu, new Color(50, 70, 135), new Color(70, 105, 195));
+        drawBtn(g, BTN_END_EXIT, "exit", "Exit", hEndExit, new Color(120, 30, 30), new Color(190, 50, 50));
+        drawBtn(g, BTN_END_LEADERBOARD, "rank", "Ranks", hEndLeaderboard,
                 new Color(120, 90, 20), new Color(190, 150, 40));
     }
 
     private void drawNameEntry(Graphics2D g) {
         drawFrostedBackground(g, lastGameFrame, new Color(20, 20, 10, 175));
 
-        g.setFont(new Font("Arial", Font.BOLD, 42));
+        g.setFont(pixel(24));
         g.setColor(new Color(255, 220, 0));
         drawCentred(g, "New High Score!", 130);
 
-        g.setFont(new Font("Arial", Font.PLAIN, 20));
+        g.setFont(pixel(16));
         g.setColor(Color.WHITE);
         drawCentred(g, "Score: " + monstersKilled, 170);
 
@@ -1000,33 +1077,33 @@ public class GameWindow extends JFrame
         String typed = nameEntryInput.toString();
         boolean cursorOn = (System.currentTimeMillis() / 500) % 2 == 0;
         String display = typed + (cursorOn ? "|" : "");
-        g.setFont(new Font("Arial", Font.BOLD, 22));
+        g.setFont(pixel(16));
         FontMetrics fm = g.getFontMetrics();
         g.drawString(display, boxX + 14, boxY + (boxH + fm.getAscent() - fm.getDescent()) / 2);
 
-        g.setFont(new Font("Arial", Font.ITALIC, 13));
+        g.setFont(pixel(12));
         g.setColor(new Color(180, 180, 180));
         drawCentred(g, "Type your name, then press Enter or click Submit", 280);
 
-        drawBtn(g, BTN_NAME_SUBMIT, "Submit", hNameSubmit, new Color(30, 120, 30), new Color(50, 190, 50));
+        drawBtn(g, BTN_NAME_SUBMIT, "submit", "Submit", hNameSubmit, new Color(30, 120, 30), new Color(50, 190, 50));
     }
 
     private void drawLeaderboard(Graphics2D g) {
         BufferedImage backdrop = (leaderboardReturnState == GameState.MENU) ? lastMenuFrame : lastGameFrame;
         drawFrostedBackground(g, backdrop, new Color(10, 10, 30, 165));
 
-        g.setFont(new Font("Arial", Font.BOLD, 42));
+        g.setFont(pixel(24));
         g.setColor(new Color(255, 220, 0));
         drawCentred(g, "Top 10", 70);
 
         List<HighScoreManager.ScoreEntry> entries = highScoreManager.getEntries();
         if (entries.isEmpty()) {
-            g.setFont(new Font("Arial", Font.PLAIN, 18));
+            g.setFont(pixel(16));
             g.setColor(new Color(180, 180, 180));
             drawCentred(g, "No scores yet. Be the first!", 200);
         } else {
             int rowY = 120;
-            g.setFont(new Font("Arial", Font.BOLD, 16));
+            g.setFont(pixel(16));
             for (int i = 0; i < entries.size(); i++) {
                 HighScoreManager.ScoreEntry entry = entries.get(i);
                 g.setColor(i == 0 ? new Color(255, 220, 0) : Color.WHITE);
@@ -1042,38 +1119,43 @@ public class GameWindow extends JFrame
             }
         }
 
-        drawBtn(g, BTN_LEADERBOARD_BACK, "Back", hLeaderboardBack, new Color(50, 70, 135), new Color(70, 105, 195));
+        drawBtn(g, BTN_LEADERBOARD_BACK, "back", "Back", hLeaderboardBack, new Color(50, 70, 135),
+                new Color(70, 105, 195));
     }
 
     private void drawSettings(Graphics2D g) {
         BufferedImage backdrop = (settingsReturnState == GameState.MENU) ? lastMenuFrame : lastGameFrame;
         drawFrostedBackground(g, backdrop, new Color(15, 15, 35, 165));
 
-        g.setFont(new Font("Arial", Font.BOLD, 42));
+        g.setFont(pixel(24));
         g.setColor(new Color(255, 220, 0));
         drawCentred(g, "Settings", 90);
 
-        g.setFont(new Font("Arial", Font.BOLD, 18));
+        g.setFont(pixel(16));
         g.setColor(Color.WHITE);
 
         drawCentred(g, "Music Volume", 175);
-        drawBtn(g, BTN_SETTINGS_MUSIC_MINUS, "-", hSettingsMusicMinus,
+        drawBtn(g, BTN_SETTINGS_MUSIC_MINUS, "minus", "-", hSettingsMusicMinus,
                 new Color(90, 90, 90), new Color(140, 140, 140));
-        drawVolumeBar(g, soundManager.getMusicVolume(), 210);
-        drawBtn(g, BTN_SETTINGS_MUSIC_PLUS, "+", hSettingsMusicPlus,
+        drawVolumeBar(g, shownVolume(true), 210);
+        drawBtn(g, BTN_SETTINGS_MUSIC_PLUS, "plus", "+", hSettingsMusicPlus,
                 new Color(90, 90, 90), new Color(140, 140, 140));
 
         drawCentred(g, "SFX Volume", 255);
-        drawBtn(g, BTN_SETTINGS_SFX_MINUS, "-", hSettingsSfxMinus,
+        drawBtn(g, BTN_SETTINGS_SFX_MINUS, "minus", "-", hSettingsSfxMinus,
                 new Color(90, 90, 90), new Color(140, 140, 140));
-        drawVolumeBar(g, soundManager.getSfxVolume(), 290);
-        drawBtn(g, BTN_SETTINGS_SFX_PLUS, "+", hSettingsSfxPlus,
+        drawVolumeBar(g, shownVolume(false), 290);
+        drawBtn(g, BTN_SETTINGS_SFX_PLUS, "plus", "+", hSettingsSfxPlus,
                 new Color(90, 90, 90), new Color(140, 140, 140));
 
-        String muteLabel = soundManager.isMuted() ? "Unmute" : "Mute All";
-        drawBtn(g, BTN_SETTINGS_MUTE, muteLabel, hSettingsMute, new Color(120, 60, 60), new Color(190, 90, 90));
+        boolean noMusic = shownVolume(true) == 0f;
+        boolean noSfx = shownVolume(false) == 0f;
+        drawBtn(g, BTN_SETTINGS_MUTE_MUSIC, noMusic ? "no music" : "music", noMusic ? "M off" : "M",
+                hSettingsMuteMusic, new Color(120, 60, 60), new Color(190, 90, 90));
+        drawBtn(g, BTN_SETTINGS_MUTE_SFX, noSfx ? "no sound" : "sound", noSfx ? "S off" : "S",
+                hSettingsMuteSfx, new Color(120, 60, 60), new Color(190, 90, 90));
 
-        drawBtn(g, BTN_SETTINGS_BACK, "Back", hSettingsBack, new Color(50, 70, 135), new Color(70, 105, 195));
+        drawBtn(g, BTN_SETTINGS_BACK, "back", "Back", hSettingsBack, new Color(50, 70, 135), new Color(70, 105, 195));
     }
 
     private void drawVolumeBar(Graphics2D g, float volume, int y) {
@@ -1095,10 +1177,10 @@ public class GameWindow extends JFrame
         g.setStroke(new BasicStroke(2f));
         g.drawOval(knobX, knobY, knobD, knobD);
 
-        g.setFont(new Font("Arial", Font.PLAIN, 13));
+        g.setFont(pixel(12));
         String pct = Math.round(volume * 100) + "%";
         FontMetrics fm = g.getFontMetrics();
-        g.drawString(pct, barX + barW + 12, y + barH - 3);
+        g.drawString(pct, barX + barW + 24, y + barH - 3);
     }
 
     // Converts a mouse x position over a slider track into a 0..1 volume value.
@@ -1106,42 +1188,115 @@ public class GameWindow extends JFrame
         Rectangle bar = isMusic ? MUSIC_SLIDER_BAR : SFX_SLIDER_BAR;
         float pct = (mouseXPos - bar.x) / (float) bar.width;
         pct = Math.max(0f, Math.min(1f, pct));
+        setVolume(isMusic, pct);
+    }
+
+    // What the slider should show: 0 while muted
+    private float shownVolume(boolean isMusic) {
+        boolean muted = isMusic ? soundManager.isMusicMuted() : soundManager.isSfxMuted();
+        float volume = isMusic ? soundManager.getMusicVolume() : soundManager.getSfxVolume();
+        return muted || volume < 0.005f ? 0f : volume;
+    }
+
+    // Moving a slider above 0 also turns the sound back on
+    private void setVolume(boolean isMusic, float volume) {
+        boolean muted = isMusic ? soundManager.isMusicMuted() : soundManager.isSfxMuted();
+        if (muted && volume > 0f) {
+            if (isMusic)
+                soundManager.toggleMusicMuted();
+            else
+                soundManager.toggleSfxMuted();
+        }
         if (isMusic)
-            soundManager.setMusicVolume(pct);
+            soundManager.setMusicVolume(volume);
         else
-            soundManager.setSfxVolume(pct);
+            soundManager.setSfxVolume(volume);
+    }
+
+    private void changeVolume(boolean isMusic, float step) {
+        float current = shownVolume(isMusic);
+        if (current == 0f && step < 0)
+            return;
+        setVolume(isMusic, Math.max(0f, Math.min(1f, current + step)));
+    }
+
+    private void toggleMute(boolean isMusic) {
+        boolean muted = isMusic ? soundManager.isMusicMuted() : soundManager.isSfxMuted();
+        if (!muted && shownVolume(isMusic) == 0f) {
+            setVolume(isMusic, 0.5f); // slider was dragged to 0, so bring sound back
+            return;
+        }
+        if (isMusic)
+            soundManager.toggleMusicMuted();
+        else
+            soundManager.toggleSfxMuted();
     }
 
     private void drawLevelCompleteOverlay(Graphics2D g) {
         g.setColor(new Color(0, 0, 0, 200));
         g.fillRect(0, 0, W, H);
-        g.setFont(new Font("Arial", Font.BOLD, 48));
+        g.setFont(pixel(32));
         g.setColor(new Color(255, 215, 0));
         drawCentred(g, "LEVEL " + completedLevel + " COMPLETE!", 117);
-        g.setFont(new Font("Arial", Font.PLAIN, 20));
+        g.setFont(pixel(16));
         g.setColor(Color.WHITE);
         drawCentred(g, "Waves: " + currentWave + "   |   Score: " + monstersKilled + "   |   Coins: " + coins, 167);
 
-        g.setFont(new Font("Arial", Font.BOLD, 16));
+        g.setFont(pixel(16));
         g.setColor(new Color(100, 220, 255));
         drawCentred(g, "Bullets unlocked:", 207);
-        g.setFont(new Font("Arial", Font.PLAIN, 15));
+        g.setFont(pixel(12));
         StringBuilder sb = new StringBuilder();
+        int lineY = 232;
+        int onLine = 0;
         for (BulletType bt : waveManager.getUnlockedBullets()) {
-            if (sb.length() > 0)
+            if (onLine == 5) {
+                drawCentred(g, sb.toString(), lineY);
+                sb.setLength(0);
+                lineY += 20;
+                onLine = 0;
+            }
+            if (onLine > 0)
                 sb.append("  |  ");
             sb.append(bt.name());
+            onLine++;
         }
-        drawCentred(g, sb.toString(), 232);
+        drawCentred(g, sb.toString(), lineY);
 
-        g.setFont(new Font("Arial", Font.ITALIC, 14));
         g.setColor(new Color(180, 180, 180));
         int nextLevel = completedLevel + 1;
         drawCentred(g, "Next: Level " + nextLevel
-                + "  (Waves " + (currentWave + 1) + "-" + (currentWave + 3) + ")", 270);
+                + "  (Waves " + (currentWave + 1) + "-" + (currentWave + 3) + ")", 286);
 
-        drawBtn(g, BTN_LEVEL_CONTINUE, "Continue", hLevelContinue, new Color(30, 120, 30), new Color(50, 190, 50));
-        drawBtn(g, BTN_LEVEL_MENU, "Main Menu", hLevelMenu, new Color(50, 70, 135), new Color(70, 105, 195));
+        drawBtn(g, BTN_LEVEL_CONTINUE, "continue", "Continue", hLevelContinue, new Color(30, 120, 30),
+                new Color(50, 190, 50));
+        drawBtn(g, BTN_LEVEL_MENU, "menu", "Main Menu", hLevelMenu, new Color(50, 70, 135), new Color(70, 105, 195));
+    }
+
+    private void drawModeSelect(Graphics2D g) {
+        drawFrostedBackground(g, lastMenuFrame, new Color(15, 15, 35, 165));
+        g.setFont(pixel(32));
+        g.setColor(new Color(255, 220, 0));
+        drawCentred(g, "Choose Mode", 110);
+        Color c = new Color(50, 70, 135), h = new Color(70, 105, 195);
+        drawBtn(g, BTN_EASY, "easy", "Easy", hEasy, c, h);
+        drawBtn(g, BTN_MEDIUM, "medium", "Medium", hMedium, c, h);
+        drawBtn(g, BTN_HARD, "hard", "Hard", hHard, c, h);
+        drawBtn(g, BTN_ENDLESS, "endless", "Endless", hEndless, c, h);
+        drawBtn(g, BTN_LEADERBOARD_BACK, "back", "Back", hLeaderboardBack, c, h);
+    }
+
+    private static Font loadPixelFont() {
+        try {
+            return Font.createFont(Font.TRUETYPE_FONT, new File("fonts/PressStart2P-Regular.ttf"));
+        } catch (Exception e) {
+            System.out.println("Pixel font not loaded: " + e);
+            return new Font("Monospaced", Font.BOLD, 1);
+        }
+    }
+
+    private static Font pixel(int size) {
+        return PIXEL_FONT.deriveFont((float) size);
     }
 
     private void drawCentred(Graphics2D g, String text, int y) {
@@ -1149,14 +1304,56 @@ public class GameWindow extends JFrame
         g.drawString(text, (W - fm.stringWidth(text)) / 2, y);
     }
 
-    private void drawBtn(Graphics2D g, Rectangle r, String label,
+    // Cuts off any see-through border so every button shows at the same size
+    private static BufferedImage trimTransparent(BufferedImage img) {
+        if (img == null)
+            return null;
+        int minX = img.getWidth(), minY = img.getHeight(), maxX = -1, maxY = -1;
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                if ((img.getRGB(x, y) >>> 24) > 20) {
+                    minX = Math.min(minX, x);
+                    minY = Math.min(minY, y);
+                    maxX = Math.max(maxX, x);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        if (maxX < 0)
+            return img;
+        return img.getSubimage(minX, minY, maxX - minX + 1, maxY - minY + 1);
+    }
+
+    // Uses images/gui/<image>.png if it exists, otherwise draws a text button
+    private void drawBtn(Graphics2D g, Rectangle r, String image, String label,
             boolean hover, Color normal, Color hot) {
+        BufferedImage img = buttonImages.computeIfAbsent(image,
+                n -> trimTransparent(ImageManager.loadBufferedImage("images/gui/" + n + ".png")));
+        if (img != null) {
+            double scale = Math.min((double) r.width / img.getWidth(), (double) r.height / img.getHeight());
+            // snap to a whole number when close, to keep the pixels even
+            if (Math.abs(scale - Math.round(scale)) < 0.15 && Math.round(scale) >= 1)
+                scale = Math.round(scale);
+            int w = (int) Math.round(img.getWidth() * scale);
+            int h = (int) Math.round(img.getHeight() * scale);
+            int lift = hover ? 3 : 0; // hover moves the button up instead of stretching it
+            if (image.equals("continue")) { // wider image: fit it to the normal button size
+                w = r.width;
+                h = r.height;
+            }
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                    RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            g.drawImage(img, r.x + (r.width - w) / 2, r.y + (r.height - h) / 2 - lift, w, h, null);
+            return;
+        }
         g.setColor(hover ? hot : normal);
         g.fillRoundRect(r.x, r.y, r.width, r.height, 14, 14);
         g.setColor(Color.WHITE);
         g.setStroke(new BasicStroke(2f));
         g.drawRoundRect(r.x, r.y, r.width, r.height, 14, 14);
-        g.setFont(new Font("Arial", Font.BOLD, 18));
+        g.setFont(pixel(16));
+        if (g.getFontMetrics().stringWidth(label) > r.width - 8)
+            g.setFont(pixel(8)); // keep long labels inside the fallback button
         FontMetrics fm = g.getFontMetrics();
         g.drawString(label,
                 r.x + (r.width - fm.stringWidth(label)) / 2,
@@ -1179,6 +1376,7 @@ public class GameWindow extends JFrame
                 pw.println(currentWave);
                 pw.println(monstersKilled);
                 pw.println(completedLevel);
+                pw.println(mode.name());
             }
         } catch (IOException e) {
             e.printStackTrace();
@@ -1193,6 +1391,14 @@ public class GameWindow extends JFrame
                     Integer.parseInt(lines.get(2).trim()) };
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private Mode loadMode() {
+        try {
+            return Mode.valueOf(Files.readAllLines(Path.of(SAVE_FILE)).get(3).trim());
+        } catch (Exception e) {
+            return Mode.MEDIUM; // old save files have no mode line
         }
     }
 
@@ -1225,7 +1431,7 @@ public class GameWindow extends JFrame
         currentWave = currentSpawnData.wave;
         waveLabel.setText("Wave: " + currentWave + "  |  Level: " + currentSpawnData.level);
 
-        solidObjectManager.loadLevel(currentSpawnData.level);
+        solidObjectManager.loadLevel(Math.min(currentSpawnData.level, 5));
         rebuildPortals();
 
         List<int[]> portalData = solidObjectManager.getPortalSpawnData();
@@ -1235,8 +1441,15 @@ public class GameWindow extends JFrame
         List<Class<? extends Monster>> shuffled = new ArrayList<>(currentSpawnData.monsterTypes);
         java.util.Collections.shuffle(shuffled, random);
 
+        int count = (int) Math.max(1, Math.round(shuffled.size() * mode.waveSize));
+        if (mode == Mode.ENDLESS)
+            count += Math.max(0, currentWave - 15) / 3; // keeps growing
+        for (int i = 0; shuffled.size() < count; i++)
+            shuffled.add(shuffled.get(i));
+        shuffled = shuffled.subList(0, count);
+
         spawnQueue.clear();
-        spawnTickTimer = SPAWN_INTERVAL; // fire first monster immediately
+        spawnTickTimer = mode.spawnInterval; // fire first monster immediately
 
         for (Class<? extends Monster> type : shuffled) {
 
@@ -1428,13 +1641,15 @@ public class GameWindow extends JFrame
         switch (state) {
             case MENU -> {
                 if (BTN_MENU_START.contains(x, y))
-                    startGame();
+                    state = GameState.MODE_SELECT;
                 else if (BTN_MENU_EXIT.contains(x, y))
                     System.exit(0);
                 else if (BTN_MENU_CONTINUE.contains(x, y)) {
                     int[] save = loadProgress();
                     if (save != null) {
                         createGameEntities();
+                        mode = loadMode();
+                        waveManager.setEndless(mode == Mode.ENDLESS);
 
                         currentWave = save[0];
                         waveManager.skipToWave(currentWave);
@@ -1494,23 +1709,37 @@ public class GameWindow extends JFrame
             }
             case SETTINGS -> {
                 if (BTN_SETTINGS_MUSIC_MINUS.contains(x, y))
-                    soundManager.setMusicVolume(soundManager.getMusicVolume() - VOLUME_STEP);
+                    changeVolume(true, -VOLUME_STEP);
                 else if (BTN_SETTINGS_MUSIC_PLUS.contains(x, y))
-                    soundManager.setMusicVolume(soundManager.getMusicVolume() + VOLUME_STEP);
+                    changeVolume(true, VOLUME_STEP);
                 else if (BTN_SETTINGS_SFX_MINUS.contains(x, y))
-                    soundManager.setSfxVolume(soundManager.getSfxVolume() - VOLUME_STEP);
+                    changeVolume(false, -VOLUME_STEP);
                 else if (BTN_SETTINGS_SFX_PLUS.contains(x, y))
-                    soundManager.setSfxVolume(soundManager.getSfxVolume() + VOLUME_STEP);
+                    changeVolume(false, VOLUME_STEP);
                 else if (MUSIC_SLIDER_BAR.contains(x, y)) {
                     draggingMusicSlider = true;
                     setVolumeFromSliderX(x, true);
                 } else if (SFX_SLIDER_BAR.contains(x, y)) {
                     draggingSfxSlider = true;
                     setVolumeFromSliderX(x, false);
-                } else if (BTN_SETTINGS_MUTE.contains(x, y))
-                    soundManager.toggleMuted();
+                } else if (BTN_SETTINGS_MUTE_MUSIC.contains(x, y))
+                    toggleMute(true);
+                else if (BTN_SETTINGS_MUTE_SFX.contains(x, y))
+                    toggleMute(false);
                 else if (BTN_SETTINGS_BACK.contains(x, y))
                     state = settingsReturnState;
+            }
+            case MODE_SELECT -> {
+                if (BTN_EASY.contains(x, y))
+                    startMode(Mode.EASY);
+                else if (BTN_MEDIUM.contains(x, y))
+                    startMode(Mode.MEDIUM);
+                else if (BTN_HARD.contains(x, y))
+                    startMode(Mode.HARD);
+                else if (BTN_ENDLESS.contains(x, y))
+                    startMode(Mode.ENDLESS);
+                else if (BTN_LEADERBOARD_BACK.contains(x, y))
+                    state = GameState.MENU;
             }
             default -> throw new IllegalArgumentException("Unexpected value: " + state);
         }
@@ -1579,7 +1808,12 @@ public class GameWindow extends JFrame
         hSettingsMusicPlus = BTN_SETTINGS_MUSIC_PLUS.contains(x, y);
         hSettingsSfxMinus = BTN_SETTINGS_SFX_MINUS.contains(x, y);
         hSettingsSfxPlus = BTN_SETTINGS_SFX_PLUS.contains(x, y);
-        hSettingsMute = BTN_SETTINGS_MUTE.contains(x, y);
+        hSettingsMuteMusic = BTN_SETTINGS_MUTE_MUSIC.contains(x, y);
+        hSettingsMuteSfx = BTN_SETTINGS_MUTE_SFX.contains(x, y);
+        hEasy = BTN_EASY.contains(x, y);
+        hMedium = BTN_MEDIUM.contains(x, y);
+        hHard = BTN_HARD.contains(x, y);
+        hEndless = BTN_ENDLESS.contains(x, y);
         hSettingsBack = BTN_SETTINGS_BACK.contains(x, y);
     }
 

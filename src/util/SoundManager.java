@@ -12,7 +12,8 @@ public class SoundManager {
 
 	private float musicVolume = 1.0f;
 	private float sfxVolume = 1.0f;
-	private boolean muted = false;
+	private boolean musicMuted = false;
+	private boolean sfxMuted = false;
 
 	private SoundManager() {
 
@@ -144,36 +145,33 @@ public class SoundManager {
 	// MUTE
 	// -----------------------------
 
-	/**
-	 * Mutes/unmutes everything without losing the volume levels the user picked.
-	 * The sliders in Settings keep showing musicVolume/sfxVolume as before;
-	 * only the applied (audible) gain drops to silence while muted.
-	 */
-	public void setMuted(boolean muted) {
-		this.muted = muted;
-		updateAllVolumes();
+	// Music and SFX mute separately; slider levels are kept
+	public void toggleMusicMuted() {
+		musicMuted = !musicMuted;
+		applyMusicVolume();
 	}
 
-	public void toggleMuted() {
-		setMuted(!muted);
+	public void toggleSfxMuted() {
+		sfxMuted = !sfxMuted;
+		applySfxVolume();
 	}
 
-	public boolean isMuted() {
-		return muted;
+	public boolean isMusicMuted() {
+		return musicMuted;
+	}
+
+	public boolean isSfxMuted() {
+		return sfxMuted;
 	}
 
 	private void applyMusicVolume() {
-		setClipVolume(clips.get("background"), muted ? 0.0f : musicVolume);
+		setClipVolume(clips.get("background"), musicMuted ? 0.0f : musicVolume);
 	}
 
 	private void applySfxVolume() {
-
-		float effective = muted ? 0.0f : sfxVolume;
-
+		float effective = sfxMuted ? 0.0f : sfxVolume;
 		for (String title : clips.keySet()) {
-
 			if (!title.equals("background")) {
-
 				setClipVolume(clips.get(title), effective);
 			}
 		}
