@@ -7,16 +7,8 @@ import entities.Portal;
 import entities.Treasure;
 import entities.bullets.Bullet;
 import entities.bullets.BulletType;
-import entities.monsters.ArmoredTurtle;
-import entities.monsters.BerserkerOrc;
-import entities.monsters.FireImp;
-import entities.monsters.Ghost;
-import entities.monsters.Healer;
 import entities.monsters.MiniSlime;
 import entities.monsters.Monster;
-import entities.monsters.ShadowWalker;
-import entities.monsters.ShieldGuardian;
-import entities.monsters.Snake;
 import entities.monsters.SplitSlime;
 import java.awt.*;
 import java.awt.event.*;
@@ -36,6 +28,7 @@ import util.ImageManager;
 import util.SoundManager;
 import world.BackgroundManager;
 import world.Mode;
+import world.MonsterType;
 import world.SolidObjectManager;
 import world.SolidObjectManager.PortalSpawn;
 import world.SpawnData;
@@ -1394,7 +1387,7 @@ public class GameWindow extends JFrame
         int treasureCX = (int) treasure.getBoundingRectangle().getCenterX();
 
         // Shuffle monster list so portal assignment is random each wave
-        List<Class<? extends Monster>> shuffled = new ArrayList<>(currentSpawnData.monsterTypes());
+        List<MonsterType> shuffled = new ArrayList<>(currentSpawnData.monsterTypes());
         java.util.Collections.shuffle(shuffled, random);
 
         int count = (int) Math.max(1, Math.round(shuffled.size() * mode.waveSize));
@@ -1407,7 +1400,7 @@ public class GameWindow extends JFrame
         spawnQueue.clear();
         spawnTickTimer = mode.spawnInterval; // fire first monster immediately
 
-        for (Class<? extends Monster> type : shuffled) {
+        for (MonsterType type : shuffled) {
 
             PortalSpawn pt = portalData.get(random.nextInt(portalData.size()));
             int xPos = pt.x() + pt.width() / 2 - 20; // centre of portal minus half monster width
@@ -1449,25 +1442,18 @@ public class GameWindow extends JFrame
     }
 
     private void dropMonsterFromSky() {
-        // Only slimes drop from the sky
-        List<Class<? extends Monster>> slimePool = waveManager.getUnlockedMonsters()
-                .stream()
-                .filter(c -> c == SplitSlime.class)
-                .toList();
-
         if (currentSpawnData.level() > 2 && random.nextInt(10) != 0)
             return;
 
-        if (slimePool.isEmpty())
+        // Only slimes drop from the sky
+        if (!waveManager.getUnlockedMonsters().contains(MonsterType.SPLIT_SLIME))
             return;
-
-        Class<? extends Monster> type = slimePool.get(random.nextInt(slimePool.size()));
 
         int margin = 80;
         int spawnX = (int) (camX + margin + random.nextInt(Math.max(1, W - margin * 2)));
         int spawnY = -120;
 
-        Monster m = createMonster(type, spawnX, spawnY);
+        Monster m = createMonster(MonsterType.SPLIT_SLIME, spawnX, spawnY);
         m.sharedMonsterList = activeMonsters;
         m.setSolidObjectManager(solidObjectManager);
 
@@ -1479,32 +1465,10 @@ public class GameWindow extends JFrame
     }
 
     // every monster in the game is made here so the mode always applies
-    private Monster createMonster(Class<? extends Monster> type, int xPos, int yPos) {
-        Monster m = newMonster(type, xPos, yPos);
+    private Monster createMonster(MonsterType type, int xPos, int yPos) {
+        Monster m = type.create(gameArea, xPos, yPos, player, treasure);
         m.applyDifficulty(mode.healthAt(currentWave), mode.damageAt(currentWave), mode.monsterSpeed);
         return m;
-    }
-
-    private Monster newMonster(Class<? extends Monster> type, int xPos, int yPos) {
-        if (type == Snake.class)
-            return new Snake(gameArea, xPos, yPos, player, treasure);
-        if (type == Ghost.class)
-            return new Ghost(gameArea, xPos, yPos, player, treasure);
-        if (type == ShadowWalker.class)
-            return new ShadowWalker(gameArea, xPos, yPos, player, treasure);
-        if (type == ArmoredTurtle.class)
-            return new ArmoredTurtle(gameArea, xPos, yPos, player, treasure);
-        if (type == FireImp.class)
-            return new FireImp(gameArea, xPos, yPos, player, treasure);
-        if (type == SplitSlime.class)
-            return new SplitSlime(gameArea, xPos, yPos - 20, player, treasure);
-        if (type == Healer.class)
-            return new Healer(gameArea, xPos, yPos, player, treasure);
-        if (type == ShieldGuardian.class)
-            return new ShieldGuardian(gameArea, xPos, yPos, player, treasure);
-        if (type == BerserkerOrc.class)
-            return new BerserkerOrc(gameArea, xPos, yPos, player, treasure);
-        return new Snake(gameArea, xPos, yPos, player, treasure);
     }
 
     @Override

@@ -138,7 +138,7 @@ Bullets fired on the surface are cleared upon descending, and the player loses a
 
 ## Wave and Level Progression
 
-The game is divided into five levels, each comprising three waves, for a total of fifteen waves. The `WaveManager` maintains the ordered list of waves, the set of unlocked enemies, and the set of unlocked bullet types. Each call to `nextWave` advances the internal pointer and returns a `SpawnData` object describing the current wave number, level, and list of monster classes to spawn.
+The game is divided into five levels, each comprising three waves, for a total of fifteen waves. The `WaveManager` maintains the ordered list of waves, the set of unlocked enemies, and the set of unlocked bullet types. Each call to `nextWave` advances the internal pointer and returns a `SpawnData` object describing the current wave number, level, and list of monster types to spawn.
 
 Enemy spawning is portal-based. Monsters are placed in a queue and released one at a time at an interval set by the game mode, preventing frame-rate spikes from simultaneous instantiation. Each monster is assigned a portal at random and directed toward the treasure on spawn.
 
@@ -211,7 +211,7 @@ The class relationship can be visualized as:
 app.GameApplication
     └── ui.GameWindow
             ├── world.BackgroundManager ──► world.Background
-            ├── world.WaveManager ──► entities.monsters.Monster
+            ├── world.WaveManager ──► world.MonsterType ──► entities.monsters.Monster
             ├── entities.Player ──► entities.bullets.BulletType
             ├── entities.Treasure
             ├── entities.bullets.Bullet ──► entities.bullets.AnimatedBullet ──► concrete bullets
@@ -244,6 +244,7 @@ project-root/
 │   │   ├── SpawnData.java
 │   │   ├── WaveManager.java
 │   │   ├── Mode.java
+│   │   ├── MonsterType.java
 │   │   └── WorldConfig.java
 │   ├── util/
 │   │   ├── Animation.java

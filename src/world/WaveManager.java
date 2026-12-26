@@ -1,56 +1,54 @@
 package world;
 
 import entities.bullets.BulletType;
-import entities.monsters.ArmoredTurtle;
-import entities.monsters.BerserkerOrc;
-import entities.monsters.FireImp;
-import entities.monsters.Ghost;
-import entities.monsters.Healer;
-import entities.monsters.Monster;
-import entities.monsters.ShadowWalker;
-import entities.monsters.ShieldGuardian;
-import entities.monsters.Snake;
-import entities.monsters.SplitSlime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
 // Handles wave progression and unlocks
 public class WaveManager {
 
-    private static final int TOTAL_WAVES = 15;
+    private static final int WAVES_PER_LEVEL = 3;
     private static final int MAX_LEVEL = 5;
+    private static final int TOTAL_WAVES = WAVES_PER_LEVEL * MAX_LEVEL;
+
+    // bullets gained at the start of each level
+    private static final List<List<BulletType>> BULLET_UNLOCKS = List.of(
+            List.of(BulletType.BASIC, BulletType.FIRE),
+            List.of(BulletType.FREEZE, BulletType.ELECTRIC),
+            List.of(BulletType.SPIRIT, BulletType.EXPLOSIVE),
+            List.of(BulletType.PIERCING, BulletType.RAPID),
+            List.of(BulletType.TELEPORT));
 
     private int currentWave = 0;
-    private int currentLevel = 1;
     private boolean endless = false;
     private final Random random = new Random();
-
-    private final List<Class<? extends Monster>> unlockedMonsters = new ArrayList<>();
-    private final List<BulletType> unlockedBullets = new ArrayList<>();
-
-    public WaveManager() {
-        reset();
-    }
 
     public int getCurrentWave() {
         return currentWave;
     }
 
     public int getCurrentLevel() {
-        return currentLevel;
+        return Math.max(1, (currentWave + WAVES_PER_LEVEL - 1) / WAVES_PER_LEVEL);
     }
 
     public boolean isFinished() {
         return !endless && currentWave >= TOTAL_WAVES;
     }
 
+    // worked out from the current level so it can never fall out of step
     public List<BulletType> getUnlockedBullets() {
-        return unlockedBullets;
+        return BULLET_UNLOCKS.stream()
+                .limit(getCurrentLevel())
+                .flatMap(List::stream)
+                .toList();
     }
 
-    public List<Class<? extends Monster>> getUnlockedMonsters() {
-        return unlockedMonsters;
+    public List<MonsterType> getUnlockedMonsters() {
+        return Arrays.stream(MonsterType.values())
+                .filter(type -> type.getUnlockWave() <= currentWave)
+                .toList();
     }
 
     public void setEndless(boolean endless) {
@@ -60,82 +58,16 @@ public class WaveManager {
     // Reset progression
     public void reset() {
         currentWave = 0;
-        currentLevel = 1;
-        unlockedMonsters.clear();
-        unlockedBullets.clear();
-        unlockBulletsForLevel(1);
-    }
-
-    // Unlock monsters at specific waves
-    private void unlockMonstersForWave(int wave) {
-        switch (wave) {
-            case 1 -> {
-                unlockedMonsters.add(Snake.class);
-                unlockedMonsters.add(Ghost.class);
-            }
-            case 3 -> unlockedMonsters.add(ShadowWalker.class);
-            case 4 -> unlockedMonsters.add(ArmoredTurtle.class);
-            case 5 -> unlockedMonsters.add(Healer.class);
-            case 6 -> unlockedMonsters.add(SplitSlime.class);
-            case 8 -> unlockedMonsters.add(FireImp.class);
-            case 12 -> unlockedMonsters.add(ShieldGuardian.class);
-            case 15 -> unlockedMonsters.add(BerserkerOrc.class);
-        }
-    }
-
-    // Unlock every bullet type
-    private void unlockAllBullets() {
-        for (BulletType type : BulletType.values()) {
-            if (!unlockedBullets.contains(type)) {
-                unlockedBullets.add(type);
-            }
-        }
     }
 
     // Jump to a specific wave
     public void skipToWave(int targetWave) {
-        currentWave = 0;
-        currentLevel = 1;
-        unlockedMonsters.clear();
-        unlockedBullets.clear();
-
-        for (int w = 1; w <= targetWave; w++) {
-            unlockMonstersForWave(w);
-        }
-        for (int w = 1; w <= targetWave; w++) {
-            unlockBulletsForLevel((int) Math.ceil((double) w / 3));
-        }
-
         currentWave = targetWave;
-        currentLevel = (int) Math.ceil((double) currentWave / 3);
-    }
-
-    // Unlock bullets based on level
-    private void unlockBulletsForLevel(int level) {
-        switch (level) {
-            case 1 -> {
-                unlockedBullets.add(BulletType.BASIC);
-                unlockedBullets.add(BulletType.FIRE);
-            }
-            case 2 -> {
-                unlockedBullets.add(BulletType.FREEZE);
-                unlockedBullets.add(BulletType.ELECTRIC);
-            }
-            case 3 -> {
-                unlockedBullets.add(BulletType.SPIRIT);
-                unlockedBullets.add(BulletType.EXPLOSIVE);
-            }
-            case 4 -> {
-                unlockedBullets.add(BulletType.PIERCING);
-                unlockedBullets.add(BulletType.RAPID);
-            }
-            case 5 -> unlockedBullets.add(BulletType.TELEPORT);
-        }
     }
 
     // Waves grow each level and stop growing after the last one
     private int getWaveSize() {
-        int level = Math.min(currentLevel, MAX_LEVEL);
+        int level = Math.min(getCurrentLevel(), MAX_LEVEL);
         return random.nextInt(4, 5 + level) + level;
     }
 
@@ -143,38 +75,24 @@ public class WaveManager {
     public SpawnData nextWave() {
         currentWave++;
 
-        int newLevel = (int) Math.ceil((double) currentWave / 3);
-        if (newLevel != currentLevel) {
-            currentLevel = newLevel;
-            unlockBulletsForLevel(currentLevel);
-        }
-
-        unlockMonstersForWave(currentWave);
-
         int size = getWaveSize();
-        List<Class<? extends Monster>> pool = new ArrayList<>(unlockedMonsters);
-        List<Class<? extends Monster>> selected = new ArrayList<>();
+        List<MonsterType> pool = getUnlockedMonsters();
+        List<MonsterType> nonHealers = pool.stream()
+                .filter(type -> type != MonsterType.HEALER)
+                .toList();
+        List<MonsterType> selected = new ArrayList<>();
 
         for (int i = 0; i < size; i++) {
-            Class<? extends Monster> pick = pool.get(random.nextInt(pool.size()));
+            MonsterType pick = pool.get(random.nextInt(pool.size()));
 
             // Prevent all-healer waves
-            boolean pickedHealer = pick == Healer.class;
-            boolean noNonHealerYet = selected.stream().noneMatch(c -> c != Healer.class);
-
-            if (pickedHealer && noNonHealerYet) {
-                List<Class<? extends Monster>> nonHealers = pool.stream()
-                        .filter(c -> c != Healer.class)
-                        .toList();
-                if (!nonHealers.isEmpty()) {
-                    selected.add(nonHealers.get(random.nextInt(nonHealers.size())));
-                    continue;
-                }
-            }
+            boolean onlyHealers = selected.stream().allMatch(type -> type == MonsterType.HEALER);
+            if (pick == MonsterType.HEALER && onlyHealers)
+                pick = nonHealers.get(random.nextInt(nonHealers.size()));
 
             selected.add(pick);
         }
 
-        return new SpawnData(currentWave, currentLevel, selected);
+        return new SpawnData(currentWave, getCurrentLevel(), selected);
     }
 }
