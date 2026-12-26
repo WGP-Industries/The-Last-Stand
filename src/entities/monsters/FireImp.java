@@ -66,10 +66,10 @@ public class FireImp extends Monster {
         fireballImage = ImageManager.loadImage("images/fire_imp/fireball.png");
 
         setWalkAnimations(
-                animation(true, "images/fire_imp/fire_imp_left_walk_", 4, 100),
-                animation(true, "images/fire_imp/fire_imp_right_walk_", 4, 100));
-        deathLeftAnimation = animation(false, "images/fire_imp/dead/fire_imp_left_dead_", 11, 100);
-        deathRightAnimation = animation(false, "images/fire_imp/dead/fire_imp_right_dead_", 11, 100);
+                Animation.fromFiles(true, "images/fire_imp/fire_imp_left_walk_", 4, 100),
+                Animation.fromFiles(true, "images/fire_imp/fire_imp_right_walk_", 4, 100));
+        deathLeftAnimation = Animation.fromFiles(false, "images/fire_imp/dead/fire_imp_left_dead_", 11, 100);
+        deathRightAnimation = Animation.fromFiles(false, "images/fire_imp/dead/fire_imp_right_dead_", 11, 100);
 
         // fly images are just reused walk frames — forward = frame 1, backward = frame
         // 4

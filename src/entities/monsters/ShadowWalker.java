@@ -5,6 +5,7 @@ import entities.Treasure;
 import fx.DisappearFX;
 import java.awt.Graphics2D;
 import javax.swing.JPanel;
+import util.Animation;
 
 // Fades out as it walks until an electric bullet reveals it
 public class ShadowWalker extends Monster {
@@ -22,8 +23,8 @@ public class ShadowWalker extends Monster {
         maxHp = hp;
 
         setWalkAnimations(
-                animation(true, "images/shadow_walker/shadow_walker_left_", 3, 100),
-                animation(true, "images/shadow_walker/shadow_walker_right_", 3, 100));
+                Animation.fromFiles(true, "images/shadow_walker/shadow_walker_left_", 3, 100),
+                Animation.fromFiles(true, "images/shadow_walker/shadow_walker_right_", 3, 100));
 
         disappearFX.setFullyInvisible(); // start invisible
     }

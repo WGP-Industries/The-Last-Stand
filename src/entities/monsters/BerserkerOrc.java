@@ -3,6 +3,7 @@ package entities.monsters;
 import entities.Player;
 import entities.Treasure;
 import javax.swing.JPanel;
+import util.Animation;
 import world.WorldConfig;
 
 // Gets faster and hits harder when burning or below 40% health
@@ -24,10 +25,10 @@ public class BerserkerOrc extends Monster {
         facingLeft = (dx < 0);
 
         setWalkAnimations(
-                animation(true, "images/berserker_orc/berserker_orc_left_walk_", 3, 100),
-                animation(true, "images/berserker_orc/berserker_orc_right_walk_", 3, 100));
-        deathLeftAnimation = animation(false, "images/berserker_orc/dead/left/berserker_orc_left_dead_", 8, 100);
-        deathRightAnimation = animation(false, "images/berserker_orc/dead/right/berserker_orc_right_dead_", 8, 100);
+                Animation.fromFiles(true, "images/berserker_orc/berserker_orc_left_walk_", 3, 100),
+                Animation.fromFiles(true, "images/berserker_orc/berserker_orc_right_walk_", 3, 100));
+        deathLeftAnimation = Animation.fromFiles(false, "images/berserker_orc/dead/left/berserker_orc_left_dead_", 8, 100);
+        deathRightAnimation = Animation.fromFiles(false, "images/berserker_orc/dead/right/berserker_orc_right_dead_", 8, 100);
     }
 
     private boolean isRaging() {

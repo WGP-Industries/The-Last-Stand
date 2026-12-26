@@ -262,6 +262,7 @@ project-root/
 │   └── entities/
 │       ├── DamagePack.java
 │       ├── HealthPack.java
+│       ├── Pickup.java
 │       ├── Player.java
 │       ├── Portal.java
 │       ├── Treasure.java

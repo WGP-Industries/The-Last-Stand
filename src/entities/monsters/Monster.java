@@ -85,14 +85,6 @@ public abstract class Monster {
         treasure = trs;
     }
 
-    // builds an animation from files named prefix1.png to prefixN.png
-    protected static Animation animation(boolean loop, String prefix, int count, long frameMs) {
-        Animation anim = new Animation(loop);
-        for (int i = 1; i <= count; i++)
-            anim.addFrame(ImageManager.loadImage(prefix + i + ".png"), frameMs);
-        return anim;
-    }
-
     protected void setWalkAnimations(Animation left, Animation right) {
         walkLeftAnimation = left;
         walkRightAnimation = right;

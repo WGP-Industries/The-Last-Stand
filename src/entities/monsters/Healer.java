@@ -40,15 +40,15 @@ public class Healer extends Monster {
         facingLeft = (dx < 0);
 
         setWalkAnimations(
-                animation(true, "images/healer/left_walk/healer_left_walk_", 8, 100),
-                animation(true, "images/healer/right_walk/healer_right_walk_", 8, 100));
-        deathLeftAnimation = animation(false, "images/healer/dead/left_dead/healer_left_death_", 10, 100);
-        deathRightAnimation = animation(false, "images/healer/dead/right_dead/healer_right_death_", 10, 100);
+                Animation.fromFiles(true, "images/healer/left_walk/healer_left_walk_", 8, 100),
+                Animation.fromFiles(true, "images/healer/right_walk/healer_right_walk_", 8, 100));
+        deathLeftAnimation = Animation.fromFiles(false, "images/healer/dead/left_dead/healer_left_death_", 10, 100);
+        deathRightAnimation = Animation.fromFiles(false, "images/healer/dead/right_dead/healer_right_death_", 10, 100);
 
-        strongHealAnimation = animation(false, "images/healer/strong_heal/healer_right_strong_heal_", 3, 120);
-        strongHealLeftAnimation = animation(false, "images/healer/strong_heal/healer_left_strong_heal_", 3, 120);
-        weakHealAnimation = animation(false, "images/healer/weak_heal/healer_right_weak_heal_", 3, 120);
-        weakHealLeftAnimation = animation(false, "images/healer/weak_heal/healer_left_weak_heal_", 3, 120);
+        strongHealAnimation = Animation.fromFiles(false, "images/healer/strong_heal/healer_right_strong_heal_", 3, 120);
+        strongHealLeftAnimation = Animation.fromFiles(false, "images/healer/strong_heal/healer_left_strong_heal_", 3, 120);
+        weakHealAnimation = Animation.fromFiles(false, "images/healer/weak_heal/healer_right_weak_heal_", 3, 120);
+        weakHealLeftAnimation = Animation.fromFiles(false, "images/healer/weak_heal/healer_left_weak_heal_", 3, 120);
     }
 
     private Animation getStrongHealAnimation() {

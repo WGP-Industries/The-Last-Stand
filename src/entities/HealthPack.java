@@ -1,34 +1,27 @@
 package entities;
 
-import java.awt.*;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
 
-public class HealthPack {
+// Heals the treasure when the player walks over it
+public class HealthPack extends Pickup {
 
-    private int x, y;
     public static final int SIZE = 36;
-    private boolean collected = false;
     private final int healAmount;
-    private final long createdTime;
 
     public HealthPack(int x, int y, int healAmount) {
-        this.x = x;
-        this.y = y;
+        super(x, y, SIZE, 0.004, 4.0);
         this.healAmount = healAmount;
-        this.createdTime = System.currentTimeMillis();
     }
 
-    public void draw(Graphics2D g2) {
-        if (collected)
-            return;
-
-        long now = System.currentTimeMillis();
-        double bob = Math.sin((now - createdTime) * 0.004) * 4.0;
-        int drawY = (int) (y + bob);
-
-        double pulse = Math.sin((now - createdTime) * 0.006) * 0.08 + 0.92;
+    @Override
+    protected void drawItem(Graphics2D g2, int drawY, long age) {
+        double pulse = Math.sin(age * 0.006) * 0.08 + 0.92;
         int drawSize = (int) (SIZE * pulse);
-        int offX = (SIZE - drawSize) / 2;
+        int left = x + (SIZE - drawSize) / 2;
 
         for (int r = 26; r >= 6; r -= 4) {
             float alpha = 0.04f * (26 - r);
@@ -37,41 +30,35 @@ public class HealthPack {
         }
 
         g2.setColor(new Color(190, 40, 40));
-        g2.fillRoundRect(x + offX, drawY, drawSize, drawSize, 10, 10);
+        g2.fillRoundRect(left, drawY, drawSize, drawSize, 10, 10);
 
+        // white cross
         int cw = drawSize / 4;
         int ch = drawSize * 3 / 4;
-        int cx = x + offX + (drawSize - cw) / 2;
-        int cy = drawY + (drawSize - ch) / 2;
         g2.setColor(Color.WHITE);
-        g2.fillRect(cx, cy, cw, ch);
-        g2.fillRect(x + offX + (drawSize - ch) / 2, drawY + (drawSize - cw) / 2, ch, cw);
+        g2.fillRect(left + (drawSize - cw) / 2, drawY + (drawSize - ch) / 2, cw, ch);
+        g2.fillRect(left + (drawSize - ch) / 2, drawY + (drawSize - cw) / 2, ch, cw);
 
         g2.setStroke(new BasicStroke(2f));
         g2.setColor(new Color(230, 90, 90));
-        g2.drawRoundRect(x + offX, drawY, drawSize, drawSize, 10, 10);
+        g2.drawRoundRect(left, drawY, drawSize, drawSize, 10, 10);
         g2.setStroke(new BasicStroke(1f));
 
         g2.setFont(new Font("Arial", Font.BOLD, 11));
         g2.setColor(new Color(160, 255, 160));
-        FontMetrics fm = g2.getFontMetrics();
-        String label = "+" + healAmount + " HP";
-        g2.drawString(label, x + (SIZE - fm.stringWidth(label)) / 2, drawY + SIZE + 14);
+        drawCentredLabel(g2, "+" + healAmount + " HP", drawY + SIZE + 14);
     }
 
+    // true only the first time the player touches it
     public boolean checkCollision(Rectangle2D.Double playerRect) {
-        if (collected)
+        if (!touches(playerRect))
             return false;
-        Rectangle2D.Double myRect = new Rectangle2D.Double(x, y, SIZE, SIZE);
-        if (myRect.intersects(playerRect)) {
-            collected = true;
-            return true;
-        }
-        return false;
+        take();
+        return true;
     }
 
     public boolean isCollected() {
-        return collected;
+        return isTaken();
     }
 
     public int getHealAmount() {

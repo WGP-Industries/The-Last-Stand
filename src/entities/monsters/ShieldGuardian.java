@@ -6,6 +6,7 @@ import entities.bullets.Bullet;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
 import javax.swing.JPanel;
+import util.Animation;
 
 // Walks to a spot near the treasure and holds it behind a shield
 public class ShieldGuardian extends Monster {
@@ -28,8 +29,8 @@ public class ShieldGuardian extends Monster {
         facingLeft = (dx < 0);
 
         setWalkAnimations(
-                animation(true, "images/shield_guardian/shield_guardian_left_walk_", 3, 150),
-                animation(true, "images/shield_guardian/shield_guardian_right_walk_", 3, 150));
+                Animation.fromFiles(true, "images/shield_guardian/shield_guardian_left_walk_", 3, 150),
+                Animation.fromFiles(true, "images/shield_guardian/shield_guardian_right_walk_", 3, 150));
     }
 
     private void initStopX() {

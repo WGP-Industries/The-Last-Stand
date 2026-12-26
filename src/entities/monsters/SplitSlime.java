@@ -37,10 +37,10 @@ public class SplitSlime extends Monster {
         facingLeft = (dx < 0);
 
         setWalkAnimations(
-                animation(true, "images/split_slime/split_slime_left_walk_", 8, 100),
-                animation(true, "images/split_slime/split_slime_right_walk_", 8, 100));
-        deathLeftAnimation = animation(false, "images/split_slime/split_slime_death_", 7, 100);
-        deathRightAnimation = animation(false, "images/split_slime/split_slime_death_", 7, 100);
+                Animation.fromFiles(true, "images/split_slime/split_slime_left_walk_", 8, 100),
+                Animation.fromFiles(true, "images/split_slime/split_slime_right_walk_", 8, 100));
+        deathLeftAnimation = Animation.fromFiles(false, "images/split_slime/split_slime_death_", 7, 100);
+        deathRightAnimation = Animation.fromFiles(false, "images/split_slime/split_slime_death_", 7, 100);
 
         for (int i = 1; i <= 2; i++)
             splitAnimation.addFrame(ImageManager.loadImage("images/split_slime/split_slime_split_" + i + ".png"), 150);

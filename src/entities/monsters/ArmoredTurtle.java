@@ -3,6 +3,7 @@ package entities.monsters;
 import entities.Player;
 import entities.Treasure;
 import javax.swing.JPanel;
+import util.Animation;
 
 // Slow and tough, takes half damage from everything
 public class ArmoredTurtle extends Monster {
@@ -17,8 +18,8 @@ public class ArmoredTurtle extends Monster {
         maxHp = hp;
 
         setWalkAnimations(
-                animation(true, "images/armored_turtle/armored_turtle_left_", 8, 100),
-                animation(true, "images/armored_turtle/armored_turtle_right_", 8, 100));
+                Animation.fromFiles(true, "images/armored_turtle/armored_turtle_left_", 8, 100),
+                Animation.fromFiles(true, "images/armored_turtle/armored_turtle_right_", 8, 100));
     }
 
     @Override

@@ -24,6 +24,14 @@ public class Animation {
         this.loop = loop;
     }
 
+    // builds an animation from files named prefix1.png to prefixN.png
+    public static Animation fromFiles(boolean loop, String prefix, int count, long frameMs) {
+        Animation anim = new Animation(loop);
+        for (int i = 1; i <= count; i++)
+            anim.addFrame(ImageManager.loadImage(prefix + i + ".png"), frameMs);
+        return anim;
+    }
+
     public synchronized void addFrame(Image image, long duration) {
         totalDuration += duration;
         frames.add(new AnimFrame(image, totalDuration));
