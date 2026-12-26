@@ -33,25 +33,27 @@ public class DamagePack {
     private static final Color C_GOLD_FG = new Color(255, 215, 0);
     private static final Color C_GOLD_RIM = new Color(255, 240, 120);
 
-    public DamagePack(int worldX, int worldY, Tier tier) {
+    public DamagePack(int worldX, int worldY, Tier tier, double costScale) {
         this.x = worldX;
         this.y = worldY;
         this.tier = tier;
 
+        int baseCost;
         switch (tier) {
             case BRONZE -> {
-                cost = 3;
+                baseCost = 3;
                 buffMultiplier = 1.25f;
             }
             case SILVER -> {
-                cost = 5;
+                baseCost = 5;
                 buffMultiplier = 1.50f;
             }
             default -> {
-                cost = 8;
+                baseCost = 8;
                 buffMultiplier = 2.00f;
             }
         }
+        cost = (int) Math.max(1, Math.round(baseCost * costScale));
     }
 
     public void draw(Graphics2D g2) {

@@ -2,7 +2,6 @@ package entities.monsters;
 
 import java.awt.Graphics2D;
 import java.awt.Image;
-import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import javax.swing.JPanel;
 import util.Animation;
@@ -19,7 +18,7 @@ public class FireImp extends Monster {
     private Image flyBackwardLeftImage;
     private Image flyBackwardRightImage;
     private Image fireballImage;
-    private ArrayList<Fireball> fireballs;
+    private final ArrayList<Fireball> fireballs = new ArrayList<>();
 
     // the imp cycles: walk to a spot → pace on the ground → rise → fly → descend →
     // repeat
@@ -35,8 +34,8 @@ public class FireImp extends Monster {
     private int paceDirection; // +1 right, -1 left
     private int shootTimer;
     private int phaseTimer;
-    private boolean impFacingLeft;
 
+    private static final int FIREBALL_DAMAGE = 15;
     private static final int SHOOT_INTERVAL = 50; // ticks between fireball shots
     private static final int STOP_DISTANCE = 280; // how far from the treasure the imp stops
     private static final int FLY_SPEED = 30;
@@ -62,29 +61,15 @@ public class FireImp extends Monster {
         phaseTimer = 0;
         phase = Phase.WALKING_TO_STOP;
         stopX = -1; // calculated on first move once we know the treasure position
-        impFacingLeft = (xPos >= 0);
+        facingLeft = (xPos >= 0);
 
         fireballImage = ImageManager.loadImage("images/fire_imp/fireball.png");
-        fireballs = new ArrayList<>();
 
-        walkLeftAnimation = new Animation();
-        walkRightAnimation = new Animation();
-        for (int i = 1; i <= 4; i++) {
-            walkLeftAnimation.addFrame(ImageManager.loadImage("images/fire_imp/fire_imp_left_walk_" + i + ".png"), 100);
-            walkRightAnimation.addFrame(ImageManager.loadImage("images/fire_imp/fire_imp_right_walk_" + i + ".png"),
-                    100);
-        }
-        walkLeftAnimation.start();
-        walkRightAnimation.start();
-
-        deathLeftAnimation = new Animation(false);
-        deathRightAnimation = new Animation(false);
-        for (int i = 1; i <= 11; i++) {
-            deathLeftAnimation.addFrame(ImageManager.loadImage("images/fire_imp/dead/fire_imp_left_dead_" + i + ".png"),
-                    100);
-            deathRightAnimation
-                    .addFrame(ImageManager.loadImage("images/fire_imp/dead/fire_imp_right_dead_" + i + ".png"), 100);
-        }
+        setWalkAnimations(
+                animation(true, "images/fire_imp/fire_imp_left_walk_", 4, 100),
+                animation(true, "images/fire_imp/fire_imp_right_walk_", 4, 100));
+        deathLeftAnimation = animation(false, "images/fire_imp/dead/fire_imp_left_dead_", 11, 100);
+        deathRightAnimation = animation(false, "images/fire_imp/dead/fire_imp_right_dead_", 11, 100);
 
         // fly images are just reused walk frames — forward = frame 1, backward = frame
         // 4
@@ -104,17 +89,17 @@ public class FireImp extends Monster {
         }
     }
 
-    private Animation getCurrentWalkAnimation() {
-        if (isFrozen()) {
-            // while frozen dx is 0, so check the saved direction instead
+    @Override
+    protected Animation getWalkAnimation() {
+        // while frozen dx is 0, so check the saved direction instead
+        if (isFrozen())
             return (getSavedDx() <= 0) ? walkLeftAnimation : walkRightAnimation;
-        }
-        return impFacingLeft ? walkLeftAnimation : walkRightAnimation;
+        return super.getWalkAnimation();
     }
 
     private Image getCurrentFlyImage() {
         // pick forward/backward sprite based on whether pace direction matches facing
-        if (impFacingLeft) {
+        if (facingLeft) {
             return (paceDirection < 0) ? flyForwardLeftImage : flyBackwardLeftImage;
         } else {
             return (paceDirection > 0) ? flyForwardRightImage : flyBackwardRightImage;
@@ -122,181 +107,127 @@ public class FireImp extends Monster {
     }
 
     @Override
-    public void takeDamage(int amount) {
-        if (dying)
-            return;
-        hp -= amount;
-        if (hp <= 0) {
-            hp = 0;
-            dying = true;
-            facingLeft = impFacingLeft; // make sure the parent draws the right death anim
-            deathLeftAnimation.start();
-            deathRightAnimation.start();
-            playDeathSound();
-        }
-    }
-
-    @Override
-    public void move() {
-        if (!panel.isVisible())
-            return;
-
-        applyStatusEffects();
-
-        if (dying) {
-            Animation anim = getDeathAnimation();
-            if (anim != null) {
-                anim.update();
-                if (!anim.isStillActive())
-                    readyToRemove = true;
-            } else {
-                readyToRemove = true;
-            }
-            return;
-        }
-
+    protected void step() {
         initStopX();
 
         switch (phase) {
-
-            case WALKING_TO_STOP:
-                x += dx;
-                impFacingLeft = (dx < 0);
-                getCurrentWalkAnimation().update();
-                applyGravityAndPlatforms();
-
-                if ((dx > 0 && x >= stopX) || (dx < 0 && x <= stopX)) {
-                    x = stopX;
-                    dx = paceDirection * PACE_SPEED;
-                    phase = Phase.GROUND_PACE;
-                    phaseTimer = 0;
-                }
-                break;
-
-            case GROUND_PACE:
-                x += dx;
-                impFacingLeft = (dx < 0);
-                getCurrentWalkAnimation().update();
-                applyGravityAndPlatforms();
-
-                // bounce at the edges of the pacing corridor
-                if (x <= stopX - PACE_RANGE) {
-                    dx = PACE_SPEED;
-                    paceDirection = 1;
-                }
-                if (x >= stopX + PACE_RANGE) {
-                    dx = -PACE_SPEED;
-                    paceDirection = -1;
-                }
-
-                shootTimer++;
-                if (shootTimer >= SHOOT_INTERVAL) {
-                    shootTimer = 0;
-                    shootAtTreasure();
-                }
-
-                phaseTimer++;
-                if (phaseTimer >= PHASE_DURATION) {
-                    phaseTimer = 0;
-                    phase = Phase.RISING;
-                    dy = -FLY_SPEED;
-                }
-
-                groundY = y; // keep groundY updated so descend lands at the right spot
-                break;
-
-            case RISING:
-                x += dx;
-                y += dy;
-                impFacingLeft = (dx < 0);
-                getCurrentWalkAnimation().update();
-
-                if (x <= stopX - PACE_RANGE) {
-                    dx = PACE_SPEED;
-                    paceDirection = 1;
-                }
-                if (x >= stopX + PACE_RANGE) {
-                    dx = -PACE_SPEED;
-                    paceDirection = -1;
-                }
-
-                if (y <= flyY) {
-                    y = flyY;
-                    dy = 0;
-                    phase = Phase.FLYING;
-                    phaseTimer = 0;
-                }
-                break;
-
-            case FLYING:
-                x += dx;
-                impFacingLeft = (dx < 0);
-
-                if (x <= stopX - PACE_RANGE) {
-                    dx = PACE_SPEED;
-                    paceDirection = 1;
-                }
-                if (x >= stopX + PACE_RANGE) {
-                    dx = -PACE_SPEED;
-                    paceDirection = -1;
-                }
-
-                shootTimer++;
-                if (shootTimer >= SHOOT_INTERVAL) {
-                    shootTimer = 0;
-                    shootAtTreasure();
-                }
-
-                phaseTimer++;
-                if (phaseTimer >= PHASE_DURATION) {
-                    phaseTimer = 0;
-                    phase = Phase.DESCENDING;
-                    dy = FLY_SPEED;
-                }
-                break;
-
-            case DESCENDING:
-                x += dx;
-                y += dy;
-                impFacingLeft = (dx < 0);
-
-                if (x <= stopX - PACE_RANGE) {
-                    dx = PACE_SPEED;
-                    paceDirection = 1;
-                }
-                if (x >= stopX + PACE_RANGE) {
-                    dx = -PACE_SPEED;
-                    paceDirection = -1;
-                }
-
-                applyGravityAndPlatforms();
-                if (y >= groundY) {
-                    y = groundY;
-                    dy = 0;
-                    dx = paceDirection * PACE_SPEED;
-                    phase = Phase.GROUND_PACE;
-                    phaseTimer = 0;
-                }
-                break;
+            case WALKING_TO_STOP -> walkToStop();
+            case GROUND_PACE -> paceOnGround();
+            case RISING -> rise();
+            case FLYING -> fly();
+            case DESCENDING -> descend();
         }
 
-        // tick and cull fireballs each frame
-        for (int i = fireballs.size() - 1; i >= 0; i--) {
-            Fireball fb = fireballs.get(i);
+        tickFireballs();
+        handleCollisions();
+    }
+
+    private void walkToStop() {
+        x += dx;
+        facingLeft = (dx < 0);
+        updateWalkAnimation();
+        applyGravityAndPlatforms();
+
+        if ((dx > 0 && x >= stopX) || (dx < 0 && x <= stopX)) {
+            x = stopX;
+            startPacing();
+        }
+    }
+
+    private void paceOnGround() {
+        x += dx;
+        facingLeft = (dx < 0);
+        updateWalkAnimation();
+        applyGravityAndPlatforms();
+        stayInCorridor();
+        tickShooting();
+
+        if (tickPhaseTimer()) {
+            phase = Phase.RISING;
+            dy = -FLY_SPEED;
+        }
+
+        groundY = y; // keep groundY updated so descend lands at the right spot
+    }
+
+    private void rise() {
+        x += dx;
+        y += dy;
+        facingLeft = (dx < 0);
+        updateWalkAnimation();
+        stayInCorridor();
+
+        if (y <= flyY) {
+            y = flyY;
+            dy = 0;
+            phase = Phase.FLYING;
+            phaseTimer = 0;
+        }
+    }
+
+    private void fly() {
+        x += dx;
+        facingLeft = (dx < 0);
+        stayInCorridor();
+        tickShooting();
+
+        if (tickPhaseTimer()) {
+            phase = Phase.DESCENDING;
+            dy = FLY_SPEED;
+        }
+    }
+
+    private void descend() {
+        x += dx;
+        y += dy;
+        facingLeft = (dx < 0);
+        stayInCorridor();
+        applyGravityAndPlatforms();
+
+        if (y >= groundY) {
+            y = groundY;
+            dy = 0;
+            startPacing();
+        }
+    }
+
+    private void startPacing() {
+        dx = scaledSpeed(paceDirection * PACE_SPEED);
+        phase = Phase.GROUND_PACE;
+        phaseTimer = 0;
+    }
+
+    // bounce at the edges of the pacing corridor
+    private void stayInCorridor() {
+        if (x <= stopX - PACE_RANGE) {
+            dx = scaledSpeed(PACE_SPEED);
+            paceDirection = 1;
+        }
+        if (x >= stopX + PACE_RANGE) {
+            dx = scaledSpeed(-PACE_SPEED);
+            paceDirection = -1;
+        }
+    }
+
+    private void tickShooting() {
+        if (++shootTimer >= SHOOT_INTERVAL) {
+            shootTimer = 0;
+            shootAtTreasure();
+        }
+    }
+
+    // true once the current phase has run its course
+    private boolean tickPhaseTimer() {
+        if (++phaseTimer < PHASE_DURATION)
+            return false;
+        phaseTimer = 0;
+        return true;
+    }
+
+    private void tickFireballs() {
+        for (Fireball fb : fireballs)
             fb.move();
-            if (!fb.isActive())
-                fireballs.remove(i);
-        }
-
-        if (getBoundingRectangle().intersects(player.getBoundingRectangle())) {
-            collideWithPlayer();
-            return;
-        }
-
-        if (treasure != null && !treasure.isDestroyed() &&
-                getBoundingRectangle().intersects(treasure.getBoundingRectangle())) {
-            collideWithTreasure();
-        }
+        fireballs.removeIf(fb -> !fb.isActive());
     }
 
     private void shootAtTreasure() {
@@ -308,19 +239,18 @@ public class FireImp extends Monster {
         double angle = Math.atan2(targetY - startY, targetX - startX);
         double speed = 6;
 
-        fireballs.add(new Fireball(startX, startY, fireballImage, treasure,
+        fireballs.add(new Fireball(startX, startY, fireballImage, treasure, scaledDamage(FIREBALL_DAMAGE),
                 Math.cos(angle) * speed, Math.sin(angle) * speed));
     }
 
     @Override
     public void respawn() {
-        int panelWidth = panel.getWidth();
-        x = (paceDirection < 0) ? panelWidth + 50 : -50;
+        x = (paceDirection < 0) ? WorldConfig.WORLD_W + 50 : -50;
         y = groundY;
-        dx = (x < 0) ? 5 : -5;
+        dx = scaledSpeed((x < 0) ? 5 : -5);
         dy = 0;
         paceDirection = (x < 0) ? 1 : -1;
-        impFacingLeft = (x >= 0);
+        facingLeft = (x >= 0);
         stopX = -1; // recalculate on next move so it tracks the treasure again
         phase = Phase.WALKING_TO_STOP;
         phaseTimer = 0;
@@ -328,40 +258,18 @@ public class FireImp extends Monster {
         soundManager.playClip("appear", false);
     }
 
+    // airborne phases use a still fly sprite
     @Override
-    public void draw(Graphics2D g2) {
-        if (dying) {
-            Animation anim = getDeathAnimation();
-            if (anim != null)
-                g2.drawImage(anim.getImage(), x, y, width, height, null);
-            return;
-        }
+    protected Image currentSprite() {
+        if (phase == Phase.FLYING || phase == Phase.RISING || phase == Phase.DESCENDING)
+            return getCurrentFlyImage();
+        return super.currentSprite();
+    }
 
-        // airborne phases use a static fly sprite; everything else uses the walk
-        // animation
-        Image raw;
-        if (phase == Phase.FLYING || phase == Phase.RISING || phase == Phase.DESCENDING) {
-            raw = getCurrentFlyImage();
-        } else {
-            raw = getCurrentWalkAnimation().getImage();
-        }
-
-        BufferedImage frame = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D fg = frame.createGraphics();
-        fg.drawImage(raw, 0, 0, width, height, null);
-        fg.dispose();
-
-        if (isBurning())
-            frame = burnFX.applyToFrame(frame);
-        if (isFrozen())
-            frame = freezeFX.applyToFrame(frame);
-
-        g2.drawImage(frame, x, y, width, height, null);
-
+    @Override
+    protected void drawExtras(Graphics2D g2) {
         for (Fireball fb : fireballs)
             fb.draw(g2);
-
-        drawHealthBar(g2);
     }
 
     @Override
@@ -370,15 +278,7 @@ public class FireImp extends Monster {
     }
 
     @Override
-    public void playDeathSound() {
+    protected void playDeathSound() {
         soundManager.playClip("fire_imp_die", false);
-    }
-
-    @Override
-    protected void collideWithPlayer() {
-        if (getBoundingRectangle().intersects(player.getBoundingRectangle())) {
-            soundManager.playClip("hit", false);
-            respawn();
-        }
     }
 }

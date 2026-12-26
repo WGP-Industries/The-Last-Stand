@@ -2,11 +2,29 @@ package util;
 
 import java.io.*;
 import java.util.HashMap;
+import java.util.Map;
 import javax.sound.sampled.*;
 
 public class SoundManager {
 
-	private HashMap<String, Clip> clips;
+	// clip name, file
+	private static final String[][] SOUNDS = {
+			{ "background", "sounds/background.wav" },
+			{ "hit", "sounds/HitSound.wav" },
+			{ "appear", "sounds/HitSound2.wav" },
+			{ "die", "sounds/ghost_die.wav" },
+			{ "die2", "sounds/snake_die.wav" },
+			{ "berserker_orc_die", "sounds/BerserkerOrc_die.wav" },
+			{ "fire_imp_die", "sounds/FireImp_die.wav" },
+			{ "healer_die", "sounds/Healer_die.wav" },
+			{ "shadow_walker_die", "sounds/ShadowWalker_die.wav" },
+			{ "shield_guardian_die", "sounds/ShieldGuardian_die.wav" },
+			{ "slime_die", "sounds/slime_die.wav" },
+			{ "shoot", "sounds/player_shoot.wav" },
+			{ "heal", "sounds/Healer_die.wav" },
+	};
+
+	private final Map<String, Clip> clips = new HashMap<>();
 
 	private static SoundManager instance = null;
 
@@ -17,43 +35,8 @@ public class SoundManager {
 
 	private SoundManager() {
 
-		clips = new HashMap<String, Clip>();
-
-		Clip clip = loadClip("sounds/background.wav");
-		clips.put("background", clip);
-
-		clip = loadClip("sounds/hitSound.wav");
-		clips.put("hit", clip);
-
-		clip = loadClip("sounds/hitSound2.wav");
-		clips.put("appear", clip);
-
-		clip = loadClip("sounds/ghost_die.wav");
-		clips.put("die", clip);
-
-		clip = loadClip("sounds/snake_die.wav");
-		clips.put("die2", clip);
-
-		clip = loadClip("sounds/BerserkerOrc_die.wav");
-		clips.put("berserker_orc_die", clip);
-
-		clip = loadClip("sounds/FireImp_die.wav");
-		clips.put("fire_imp_die", clip);
-
-		clip = loadClip("sounds/Healer_die.wav");
-		clips.put("healer_die", clip);
-
-		clip = loadClip("sounds/ShadowWalker_die.wav");
-		clips.put("shadow_walker_die", clip);
-
-		clip = loadClip("sounds/ShieldGuardian_die.wav");
-		clips.put("shield_guardian_die", clip);
-
-		clip = loadClip("sounds/slime_die.wav");
-		clips.put("slime_die", clip);
-
-		clip = loadClip("sounds/player_shoot.wav");
-		clips.put("shoot", clip);
+		for (String[] sound : SOUNDS)
+			clips.put(sound[0], loadClip(sound[1]));
 
 		// Apply initial volume
 		updateAllVolumes();
@@ -67,7 +50,7 @@ public class SoundManager {
 		return instance;
 	}
 
-	public Clip loadClip(String fileName) {
+	private Clip loadClip(String fileName) {
 
 		AudioInputStream audioIn;
 		Clip clip = null;
@@ -90,7 +73,7 @@ public class SoundManager {
 		return clip;
 	}
 
-	public Clip getClip(String title) {
+	private Clip getClip(String title) {
 		return clips.get(title);
 	}
 

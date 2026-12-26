@@ -1,13 +1,11 @@
 package entities.bullets;
 
+import java.util.List;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
-import java.util.ArrayList;
 import javax.swing.JPanel;
-import entities.monsters.MiniSlime;
 import entities.monsters.Monster;
-import entities.monsters.SplitSlime;
 
 public class ExplosiveBullet extends AnimatedBullet {
     private static final int EXPLOSION_RADIUS = 150;
@@ -27,13 +25,18 @@ public class ExplosiveBullet extends AnimatedBullet {
     }
 
     @Override
-    public int getCooldown() {
-        return 1200;
+    public boolean bypassesShield() {
+        return true;
     }
 
     @Override
     public boolean isPiercing() {
         return true;
+    }
+
+    @Override
+    public boolean canHit() {
+        return !exploding;
     }
 
     @Override
@@ -65,7 +68,7 @@ public class ExplosiveBullet extends AnimatedBullet {
     }
 
     @Override
-    public void onHit(Monster target, ArrayList<Monster> allMonsters) {
+    public void onHit(Monster target, List<Monster> allMonsters) {
         if (exploding)
             return;
 
@@ -81,9 +84,7 @@ public class ExplosiveBullet extends AnimatedBullet {
             double mx = m.getX() + m.getBoundingRectangle().width / 2.0;
             double my = m.getY() + m.getBoundingRectangle().height / 2.0;
             if (Math.hypot(mx - cx, my - cy) <= EXPLOSION_RADIUS) {
-                if (m instanceof SplitSlime && !(m instanceof MiniSlime)) {
-                    ((SplitSlime) m).preventSplit();
-                }
+                m.preventSplit();
                 m.takeDamage(damage);
             }
         }

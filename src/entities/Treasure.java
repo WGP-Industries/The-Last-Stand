@@ -11,11 +11,11 @@ public class Treasure {
     private int hp, maxHp;
     private boolean destroyed;
 
-    public Treasure(int xPos, int yPos) {
+    public Treasure(int xPos, int yPos, int startHp) {
         size = 40;
         x = xPos - size / 2;
         y = yPos;
-        maxHp = 100;
+        maxHp = startHp;
         hp = maxHp;
         destroyed = false;
     }

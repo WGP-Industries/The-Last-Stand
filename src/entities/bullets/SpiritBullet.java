@@ -1,6 +1,6 @@
 package entities.bullets;
 
-import java.util.ArrayList;
+import java.util.List;
 import javax.swing.JPanel;
 import entities.monsters.Monster;
 
@@ -18,13 +18,8 @@ public class SpiritBullet extends AnimatedBullet {
     }
 
     @Override
-    public int getCooldown() {
-        return 300;
-    }
-
-    @Override
-    public void onHit(Monster target, ArrayList<Monster> allMonsters) {
-        if (target.isResistantToSprit()) {
+    public void onHit(Monster target, List<Monster> allMonsters) {
+        if (target.isResistantToSpirit()) {
             target.takeDamage(damage);
         } else {
             target.takeDamage(damage * 20);

@@ -29,10 +29,9 @@ public class Shield {
         }
     }
 
-    public boolean blocks(Bullet bullet) {
-        if (bullet.bypassesShield())
-            return false;
-        return getBoundingRectangle().intersects(bullet.getBoundingRectangle());
+    // path is the area swept this tick, so fast bullets cannot skip past
+    public boolean blocks(Bullet bullet, Rectangle2D path) {
+        return !bullet.bypassesShield() && path.intersects(getBoundingRectangle());
     }
 
     public Rectangle2D.Double getBoundingRectangle() {

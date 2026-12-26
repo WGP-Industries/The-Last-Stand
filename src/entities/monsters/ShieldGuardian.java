@@ -1,21 +1,21 @@
 package entities.monsters;
 
-import java.awt.Graphics2D;
-import java.awt.Image;
-import java.awt.image.BufferedImage;
-import javax.swing.JPanel;
-import util.Animation;
-import util.ImageManager;
 import entities.Player;
 import entities.Treasure;
+import entities.bullets.Bullet;
+import java.awt.Graphics2D;
+import java.awt.geom.Rectangle2D;
+import javax.swing.JPanel;
 
+// Walks to a spot near the treasure and holds it behind a shield
 public class ShieldGuardian extends Monster {
 
     private static final int STOP_DISTANCE = 250;
+    private static final int SPEED = 2;
 
-    private Shield shield;
-    private boolean reachedStop;
-    private int stopX;
+    private final Shield shield = new Shield();
+    private boolean reachedStop = false;
+    private int stopX = -1;
 
     public ShieldGuardian(JPanel p, int xPos, int yPos, Player player, Treasure treasure) {
         super(p, xPos, yPos, player, treasure, 50);
@@ -24,27 +24,12 @@ public class ShieldGuardian extends Monster {
         height = 80;
         hp = 300;
         maxHp = hp;
-        dx = (xPos < 0) ? 2 : -2;
-        dy = 0;
-
+        dx = (xPos < 0) ? SPEED : -SPEED;
         facingLeft = (dx < 0);
-        reachedStop = false;
-        stopX = -1;
 
-        shield = new Shield();
-
-        walkLeftAnimation = new Animation(true);
-        walkRightAnimation = new Animation(true);
-
-        for (int i = 1; i <= 3; i++) {
-            walkLeftAnimation.addFrame(
-                    ImageManager.loadImage("images/shield_guardian/shield_guardian_left_walk_" + i + ".png"), 150);
-            walkRightAnimation.addFrame(
-                    ImageManager.loadImage("images/shield_guardian/shield_guardian_right_walk_" + i + ".png"), 150);
-        }
-
-        walkLeftAnimation.start();
-        walkRightAnimation.start();
+        setWalkAnimations(
+                animation(true, "images/shield_guardian/shield_guardian_left_walk_", 3, 150),
+                animation(true, "images/shield_guardian/shield_guardian_right_walk_", 3, 150));
     }
 
     private void initStopX() {
@@ -54,35 +39,14 @@ public class ShieldGuardian extends Monster {
         }
     }
 
-    public Shield getShield() {
-        return shield;
-    }
-
     @Override
-    public void move() {
-        if (!panel.isVisible())
-            return;
-
-        applyStatusEffects();
-
-        if (dying) {
-            Animation anim = getDeathAnimation();
-            if (anim != null) {
-                anim.update();
-                if (!anim.isStillActive())
-                    readyToRemove = true;
-            } else {
-                readyToRemove = true;
-            }
-            return;
-        }
-
+    protected void step() {
         initStopX();
 
         if (!reachedStop) {
             x += dx;
             facingLeft = (dx < 0);
-            getWalkAnimation().update();
+            updateWalkAnimation();
 
             if ((dx > 0 && x >= stopX) || (dx < 0 && x <= stopX)) {
                 x = stopX;
@@ -91,94 +55,40 @@ public class ShieldGuardian extends Monster {
             }
         }
 
-        // Gravity
         applyGravityAndPlatforms();
         tickAI();
-
         shield.update(x, y, width, facingLeft);
-
-        if (getBoundingRectangle().intersects(player.getBoundingRectangle())) {
-            collideWithPlayer();
-            return;
-        }
-
-        if (treasure != null && !treasure.isDestroyed() &&
-                getBoundingRectangle().intersects(treasure.getBoundingRectangle())) {
-            collideWithTreasure();
-        }
+        handleCollisions();
     }
 
     @Override
-    public void takeDamage(int amount) {
-        if (dying)
-            return;
-        hp -= amount;
-        if (hp <= 0) {
-            hp = 0;
-            dying = true;
-            facingLeft = reachedStop ? facingLeft : (dx <= 0);
-            if (deathLeftAnimation != null)
-                deathLeftAnimation.start();
-            if (deathRightAnimation != null)
-                deathRightAnimation.start();
-            playDeathSound();
-        }
+    public boolean blocks(Bullet bullet, Rectangle2D path) {
+        return shield.blocks(bullet, path);
     }
 
+    // has no death animation so it goes straight away
     @Override
-    public void draw(Graphics2D g2) {
-        if (dying) {
-            Animation anim = getDeathAnimation();
-            if (anim != null)
-                g2.drawImage(anim.getImage(), x, y, width, height, null);
-            return;
-        }
-
-        BufferedImage frame = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D fg = frame.createGraphics();
-        fg.drawImage(getWalkAnimation().getImage(), 0, 0, width, height, null);
-        fg.dispose();
-
-        if (isBurning())
-            frame = burnFX.applyToFrame(frame);
-        if (isFrozen())
-            frame = freezeFX.applyToFrame(frame);
-
-        if (electricFX.isActive())
-            electricFX.draw(g2);
-
-        g2.drawImage(frame, x, y, width, height, null);
-        shield.draw(g2);
-        drawHealthBar(g2);
-    }
-
-    @Override
-    protected Image getImage() {
-        return getWalkAnimation().getImage();
+    protected void die() {
+        super.die();
+        readyToRemove = true;
     }
 
     @Override
     public void respawn() {
         super.respawn();
 
-        // Reset ShieldGuardian-specific behavior
         reachedStop = false;
         stopX = -1;
-
-        // Optional: enforce speed after respawn
-        dx = (dx < 0) ? -2 : 2;
+        dx = scaledSpeed((dx < 0) ? -SPEED : SPEED);
     }
 
     @Override
-    protected void collideWithPlayer() {
-        if (getBoundingRectangle().intersects(player.getBoundingRectangle())) {
-            soundManager.playClip("hit", false);
-            respawn();
-        }
+    protected void drawExtras(Graphics2D g2) {
+        shield.draw(g2);
     }
 
     @Override
-    public void playDeathSound() {
+    protected void playDeathSound() {
         soundManager.playClip("shield_guardian_die", false);
     }
 }

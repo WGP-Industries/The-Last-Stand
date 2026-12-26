@@ -1,30 +1,26 @@
 package world;
 
-import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Image;
-import javax.swing.ImageIcon;
 import javax.swing.JFrame;
+import util.ImageManager;
 
 // Background class that handles the scrolling background image for the game. It manages two copies of the background image to create a seamless scrolling effect as the player moves left or right.
 public class Background {
-    private Image bgImage;
-    private int drawW; // replaces bgImageWidth everywhere
-    private int drawH;
-
-    private Dimension dimension;
+    private final Image bgImage;
+    private final int drawW;
+    private final int drawH;
 
     private float backgroundX;
     private float backgroundX2;
-    private float bgDX;
+    private final float bgDX;
     private float bgOffsetY = 0;
 
     public Background(JFrame window, String imageFile, float bgDX) {
 
-        this.bgImage = loadImage(imageFile);
-        dimension = window.getSize();
+        this.bgImage = ImageManager.loadImage(imageFile);
 
-        drawH = dimension.height;
+        drawH = window.getSize().height;
         drawW = (int) (drawH * (1920.0 / 1080.0));
 
         this.bgDX = bgDX;
@@ -68,9 +64,5 @@ public class Background {
 
     public void moveDown(float amount) {
         bgOffsetY += amount;
-    }
-
-    public Image loadImage(String fileName) {
-        return new ImageIcon(fileName).getImage();
     }
 }

@@ -2,17 +2,18 @@ package world;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.geom.Rectangle2D;
 
 public class SolidObject {
 
-	private int x;
-	private int y;
-	private int width;
-	private int height;
-	private Color colour;
+	private static final Color EDGE = new Color(0, 0, 0, 60);
 
-	public SolidObject (int xPos, int yPos, int width, int height, Color c) { 
+	private final int x;
+	private final int y;
+	private final int width;
+	private final int height;
+	private final Color colour;
+
+	public SolidObject (int xPos, int yPos, int width, int height, Color c) {
 		x = xPos;
 		y = yPos;
 		this.width = width;
@@ -22,15 +23,10 @@ public class SolidObject {
 
 
 	public void draw (Graphics2D g2) {
-
-		Rectangle2D.Double solidObject = new Rectangle2D.Double(x, y, width, height);
 		g2.setColor(colour);
-		g2.fill(solidObject);
-	}
-
-
-	public Rectangle2D.Double getBoundingRectangle() {
-		return new Rectangle2D.Double (x, y, width, height);
+		g2.fillRect(x, y, width, height);
+		g2.setColor(EDGE);
+		g2.drawLine(x, y, x + width, y);
 	}
 
 

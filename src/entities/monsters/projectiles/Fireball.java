@@ -13,12 +13,14 @@ public class Fireball {
     private boolean active;
     private final Image image;
     private final Treasure treasure;
+    private final int damage;
 
-    public Fireball(int xPos, int yPos, Image img, Treasure trs, double fdx, double fdy) {
+    public Fireball(int xPos, int yPos, Image img, Treasure trs, int dmg, double fdx, double fdy) {
         x = xPos;
         y = yPos;
         image = img;
         treasure = trs;
+        damage = dmg;
         dx = fdx;
         dy = fdy;
         active = true;
@@ -35,7 +37,7 @@ public class Fireball {
 
         if (treasure != null && !treasure.isDestroyed() &&
                 getBoundingRectangle().intersects(treasure.getBoundingRectangle())) {
-            treasure.takeDamage(15);
+            treasure.takeDamage(damage);
             active = false;
         }
     }

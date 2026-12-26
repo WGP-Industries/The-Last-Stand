@@ -1,9 +1,9 @@
 package entities.monsters;
 
-import javax.swing.JPanel;
-import util.ImageManager;
 import entities.Player;
 import entities.Treasure;
+import javax.swing.JPanel;
+import util.ImageManager;
 
 public class Snake extends Monster {
 
@@ -13,8 +13,6 @@ public class Snake extends Monster {
         width = 140;
         height = 35;
         dx = (xPos < 0) ? 3 : -3;
-        dy = 0;
-
         hp = 100;
         maxHp = hp;
 
@@ -22,26 +20,14 @@ public class Snake extends Monster {
         monsterImageLeft = ImageManager.loadImage("images/snake/snake_left.png");
     }
 
+    // a frozen snake dies in one hit
+    @Override
+    public void takeDamage(int amount) {
+        super.takeDamage(isFrozen() ? maxHp : amount);
+    }
 
     @Override
-    public void playDeathSound() {
+    protected void playDeathSound() {
         soundManager.playClip("die2", false);
-    }
-
-    @Override
-    public void takeDamage(int damage) {
-        
-        if (isFrozen()) {
-            damage = 100;
-        }
-        super.takeDamage(damage );
-    }
-
-    @Override
-    protected void collideWithPlayer() {
-        if (getBoundingRectangle().intersects(player.getBoundingRectangle())) {
-            soundManager.playClip("hit", false);
-            respawn();
-        }
     }
 }

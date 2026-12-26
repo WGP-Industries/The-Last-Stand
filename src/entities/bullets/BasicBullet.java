@@ -1,6 +1,6 @@
 package entities.bullets;
 
-import java.util.ArrayList;
+import java.util.List;
 import javax.swing.JPanel;
 import entities.monsters.Monster;
 
@@ -17,12 +17,7 @@ public class BasicBullet extends AnimatedBullet {
     }
 
     @Override
-    public int getCooldown() {
-        return 250;
-    }
-
-    @Override
-    public void onHit(Monster target, ArrayList<Monster> allMonsters) {
+    public void onHit(Monster target, List<Monster> allMonsters) {
 
         target.takeDamage(damage);
     }

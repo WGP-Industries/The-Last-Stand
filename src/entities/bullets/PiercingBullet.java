@@ -1,6 +1,6 @@
 package entities.bullets;
 
-import java.util.ArrayList;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Random;
 import java.util.Set;
@@ -21,22 +21,19 @@ public class PiercingBullet extends AnimatedBullet {
     }
 
     @Override public double  getSpeed()    { return 35; }
-    @Override public int     getCooldown() { return 400; }
     @Override public boolean isPiercing()  { return true; }
 
     @Override
-    public void onHit(Monster target, ArrayList<Monster> allMonsters) {
-        if (!target.isResistantToPiercing()){
-            if (Math.random() * 100 < critChance) {
-                int damageMultiplier = new Random().nextInt(2, 6);
-                damage = damage * damageMultiplier; // Critical hit
-            } 
-        } else {
-            damage = damage / 2;
-        }
+    public void onHit(Monster target, List<Monster> allMonsters) {
+        if (!hitMonsters.add(target))
+            return;
 
-        if (hitMonsters.contains(target)) return;
-        hitMonsters.add(target);
-        target.takeDamage(damage);
+        int dealt = damage;
+        if (target.isResistantToPiercing()) {
+            dealt = damage / 2;
+        } else if (Math.random() * 100 < critChance) {
+            dealt = damage * new Random().nextInt(2, 6); // Critical hit
+        }
+        target.takeDamage(dealt);
     }
 }

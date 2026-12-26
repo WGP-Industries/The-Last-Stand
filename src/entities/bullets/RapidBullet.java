@@ -1,6 +1,6 @@
 package entities.bullets;
 
-import java.util.ArrayList;
+import java.util.List;
 import javax.swing.JPanel;
 import entities.monsters.Monster;
 
@@ -11,10 +11,9 @@ public class RapidBullet extends AnimatedBullet {
     }
 
     @Override public double getSpeed()    { return 70; }
-    @Override public int    getCooldown() { return 80; }
 
     @Override
-    public void onHit(Monster target, ArrayList<Monster> allMonsters) {
+    public void onHit(Monster target, List<Monster> allMonsters) {
         target.takeDamage(damage);
     }
 }

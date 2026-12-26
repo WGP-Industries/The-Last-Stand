@@ -8,58 +8,29 @@ import javax.swing.JPanel;
 import util.Animation;
 import util.ImageManager;
 
-// Base class for bullets that use sprite animations. It handles loading the sprite sheet,
+// Base class for bullets that use sprite animations
 public abstract class AnimatedBullet extends Bullet {
 
     protected Animation animation;
 
+    // single row sprite strip
     public AnimatedBullet(JPanel panel, int xPos, int yPos,
             String spriteFile, int frameCount, long frameDuration) {
-        super(panel, xPos, yPos);
-
-        Image strip = ImageManager.loadImage(spriteFile);
-        int fw = strip.getWidth(null) / frameCount;
-        int fh = strip.getHeight(null);
-        width = fw;
-        height = fh;
-
-        animation = new Animation(true);
-        for (int i = 0; i < frameCount; i++) {
-            BufferedImage frame = new BufferedImage(fw, fh, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = frame.createGraphics();
-            g.drawImage(strip,
-                    0, 0, fw, fh,
-                    i * fw, 0, (i + 1) * fw, fh,
-                    null);
-            g.dispose();
-            animation.addFrame(frame, frameDuration);
-        }
-        animation.start();
+        this(panel, xPos, yPos, spriteFile, frameCount, 1, frameDuration);
     }
 
+    // sprite sheet read row by row
     public AnimatedBullet(JPanel panel, int xPos, int yPos,
             String spriteFile, int cols, int rows, long frameDuration) {
         super(panel, xPos, yPos);
 
-        Image strip = ImageManager.loadImage(spriteFile);
-        int fw = strip.getWidth(null) / cols;
-        int fh = strip.getHeight(null) / rows;
-        width = fw;
-        height = fh;
+        BufferedImage[] frames = ImageManager.loadFrames(spriteFile, cols, rows);
+        width = frames[0].getWidth();
+        height = frames[0].getHeight();
 
         animation = new Animation(true);
-        for (int row = 0; row < rows; row++) {
-            for (int col = 0; col < cols; col++) {
-                BufferedImage frame = new BufferedImage(fw, fh, BufferedImage.TYPE_INT_ARGB);
-                Graphics2D g = frame.createGraphics();
-                g.drawImage(strip,
-                        0, 0, fw, fh,
-                        col * fw, row * fh, (col + 1) * fw, (row + 1) * fh,
-                        null);
-                g.dispose();
-                animation.addFrame(frame, frameDuration);
-            }
-        }
+        for (BufferedImage frame : frames)
+            animation.addFrame(frame, frameDuration);
         animation.start();
     }
 

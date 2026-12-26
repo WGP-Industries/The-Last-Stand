@@ -88,17 +88,17 @@ The treasure is the object the player must protect. It maintains an HP value, ta
 
 ### Enemies
 
-| Enemy               | Key Trait                                    | Recommended Counter                    |
-| ------------------- | -------------------------------------------- | -------------------------------------- |
-| **Ghost**           | Immune to physical damage, cannot be stomped | Spirit Bullet                          |
-| **Snake**           | High HP, tanky                               | Freeze Bullet for instant elimination  |
-| **Shadow Walker**   | Invisible during movement                    | Electric Bullet reveals it             |
-| **Armored Turtle**  | Very high defense                            | Piercing Bullet bypasses armor         |
-| **Fire Imp**        | Ranged attacker, fires projectiles           | Freeze Bullet to slow and interrupt    |
-| **Split Slime**     | Splits into two Mini Slimes on death         | Fire or Freeze prevents splitting      |
-| **Healer**          | Restores HP to nearby allies                 | Prioritize immediately                 |
-| **Shield Guardian** | Frontal shield blocks bullets                | Attack from behind or use Explosive    |
-| **Berserker Orc**   | Enters a rage state at low HP                | Freeze Bullet before the rage triggers |
+| Enemy               | Key Trait                                    | Recommended Counter                              |
+| ------------------- | -------------------------------------------- | ------------------------------------------------ |
+| **Ghost**           | Immune to physical damage, cannot be stomped | Spirit Bullet                                    |
+| **Snake**           | High HP, tanky                               | Freeze Bullet for instant elimination            |
+| **Shadow Walker**   | Invisible during movement                    | Electric Bullet reveals it                       |
+| **Armored Turtle**  | Very high defense                            | Piercing Bullet bypasses armor                   |
+| **Fire Imp**        | Ranged attacker, fires projectiles           | Freeze Bullet to slow and interrupt              |
+| **Split Slime**     | Splits into three Mini Slimes on death       | Fire or Freeze prevents splitting                |
+| **Healer**          | Restores HP to nearby allies                 | Prioritize immediately                           |
+| **Shield Guardian** | Frontal shield blocks bullets                | Attack from behind, or use Explosive or Teleport |
+| **Berserker Orc**   | Enters a rage state at low HP                | Freeze Bullet before the rage triggers           |
 
 ---
 
@@ -128,7 +128,7 @@ Pressing `Shift` during gameplay initiates a transition animation and moves the 
 
 The underground is a hand-decorated cavern with animated torch lights and floating glowing particles. It contains two categories of pickup:
 
-**Health Packs** are scattered at four fixed positions across the world. Walking over one heals the treasure by 75 HP and removes the pack. If all four are collected, a respawn timer begins and restores them after 360 ticks (about 18 seconds). A countdown is displayed when packs are absent.
+**Health Packs** are scattered at four fixed positions across the world. Walking over one heals the treasure and removes the pack. If all four are collected, a respawn timer begins and restores them. The heal amount and timer depend on the game mode. A countdown is displayed when packs are absent.
 
 **Damage Packs** are tiered upgrades (Bronze, Silver, Gold) that multiply the player's bullet damage for the rest of the run. Each has a coin cost deducted from the player's total on collection. Purchased packs become unavailable for the rest of the run.
 
@@ -152,14 +152,19 @@ Upon completing every third wave a `LEVEL_COMPLETE` screen appears, listing the 
 
 Choose a mode after pressing Start Game.
 
-| Mode    | Monsters per wave | Spawn interval    |
-| ------- | ----------------- | ----------------- |
-| Easy    | 0.7x              | 50 ticks (2.5 s)  |
-| Medium  | 1x                | 35 ticks (1.75 s) |
-| Hard    | 1.5x              | 22 ticks (1.1 s)  |
-| Endless | 1x, growing       | 35 ticks (1.75 s) |
+| Setting            | Easy  | Medium | Hard   | Endless |
+| ------------------ | ----- | ------ | ------ | ------- |
+| Monsters per wave  | 0.7x  | 1x     | 1.5x   | 1x      |
+| Spawn interval     | 2.5 s | 1.75 s | 1.1 s  | 1.75 s  |
+| Monster health     | 0.75x | 1x     | 1.4x   | 1x      |
+| Monster damage     | 0.6x  | 1x     | 1.4x   | 1x      |
+| Monster speed      | 0.7x  | 1x     | 1.3x   | 1x      |
+| Treasure HP        | 150   | 100    | 80     | 100     |
+| Health pack heal   | 100   | 75     | 40     | 75      |
+| Health pack return | 13 s  | 18 s   | 26 s   | 18 s    |
+| Damage pack costs  | 2/4/6 | 3/5/8  | 5/8/12 | 3/5/8   |
 
-Endless continues past wave 15, with waves that keep getting larger.
+Endless continues past wave 15. Waves get larger, and monster health and damage rise by 5% per wave.
 
 ---
 
@@ -180,9 +185,13 @@ The codebase follows a layered object-oriented design with the Java sources orga
 
 **`ui.GameWindow`** is the central controller. It owns the game loop, entity collections, input handling, state transitions (`MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, `GAME_OVER`, `WIN`, `NAME_ENTRY`, `LEADERBOARD`, `SETTINGS`, `MODE_SELECT`), double-buffered rendering, and camera tracking.
 
-**`entities.monsters.Monster`** is the abstract monster base class. It defines movement, HP, damage handling, bounding rectangles, and shared monster references used by healers and electric chain effects.
+**`entities.monsters.Monster`** is the abstract monster base class. It runs the shared update, damage, death and drawing steps, and each monster overrides only what differs.
 
-**`entities.bullets.Bullet`** is the abstract bullet base class. It defines velocity, active state, previous position tracking for swept collision, and `onHit()` behavior. `entities.bullets.AnimatedBullet` extends this with sprite animation support.
+**`entities.bullets.Bullet`** is the abstract bullet base class. It defines velocity, active state, previous position tracking for swept collision, and `onHit()` behavior. `entities.bullets.AnimatedBullet` extends this with sprite animation support, and `BulletType` creates each bullet and holds its cooldown.
+
+**`world.Mode`** holds every setting that changes with difficulty.
+
+**`fx`** holds the visual effects. `PixelFX` is the base for recolouring a frame and `SpriteFX` for one shot animations.
 
 **`ui.HighScoreManager`** stores and ranks high scores.
 
@@ -234,6 +243,7 @@ project-root/
 │   │   ├── SolidObjectManager.java
 │   │   ├── SpawnData.java
 │   │   ├── WaveManager.java
+│   │   ├── Mode.java
 │   │   └── WorldConfig.java
 │   ├── util/
 │   │   ├── Animation.java
@@ -246,15 +256,14 @@ project-root/
 │   │   ├── ElectricFX.java
 │   │   ├── FlickerDeathFX.java
 │   │   ├── FreezeFX.java
-│   │   ├── GreyFX.java
-│   │   ├── ImageFX.java
-│   │   └── MonsterTintFX.java
+│   │   ├── PixelFX.java
+│   │   ├── SpriteFX.java
+│   │   └── TintFX.java
 │   └── entities/
 │       ├── DamagePack.java
 │       ├── HealthPack.java
 │       ├── Player.java
 │       ├── Portal.java
-│       ├── Shield.java
 │       ├── Treasure.java
 │       ├── bullets/
 │       │   ├── AnimatedBullet.java
@@ -265,7 +274,6 @@ project-root/
 │       │   ├── ExplosiveBullet.java
 │       │   ├── FireBullet.java
 │       │   ├── FreezeBullet.java
-│       │   ├── ImageBullet.java
 │       │   ├── PiercingBullet.java
 │       │   ├── RapidBullet.java
 │       │   ├── SpiritBullet.java
@@ -279,6 +287,7 @@ project-root/
 │           ├── MiniSlime.java
 │           ├── Monster.java
 │           ├── ShadowWalker.java
+│           ├── Shield.java
 │           ├── ShieldGuardian.java
 │           ├── Snake.java
 │           ├── SplitSlime.java

@@ -2,70 +2,59 @@ package world;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 
 public class SolidObjectManager {
 
-    private List<SolidObject> solidObjects = new ArrayList<>();
+    // where a portal sits: left edge, top and width of whatever holds it
+    public record PortalSpawn(int x, int y, int width, boolean ground) {
+    }
 
     private static final Color WOOD = new Color(101, 67, 33);
     private static final Color STONE = new Color(115, 100, 82);
     private static final Color DARK = new Color(70, 55, 40);
 
-    public SolidObjectManager() {
-        loadLevel(1);
-    }
+    private static final int W = WorldConfig.WORLD_W;
 
+    // platform layout for each level, in order
+    private static final List<List<SolidObject>> LEVELS = List.of(
+            // level 1
+            List.of(),
+            // level 2
+            List.of(
+                    new SolidObject(320, 200, 200, 18, WOOD),
+                    new SolidObject(750, 280, 180, 18, STONE),
+                    new SolidObject(W - 950, 280, 180, 18, STONE),
+                    new SolidObject(W - 520, 200, 200, 18, WOOD)),
+            // level 3
+            List.of(
+                    new SolidObject(260, 190, 220, 20, STONE),
+                    new SolidObject(800, 240, 200, 20, STONE),
+                    new SolidObject(W - 580, 215, 220, 20, STONE),
+                    new SolidObject(W - 220, 190, 160, 20, DARK)),
+            // level 4
+            List.of(
+                    new SolidObject(220, 220, 190, 20, WOOD),
+                    new SolidObject(620, 175, 190, 20, DARK),
+                    new SolidObject(920, 240, 170, 20, STONE),
+                    new SolidObject(W - 900, 175, 170, 20, STONE),
+                    new SolidObject(W - 610, 220, 190, 20, DARK),
+                    new SolidObject(W - 220, 175, 190, 20, WOOD)),
+            // level 5
+            List.of(
+                    new SolidObject(180, 220, 170, 20, STONE),
+                    new SolidObject(520, 180, 170, 20, STONE),
+                    new SolidObject(860, 155, 170, 20, DARK),
+                    new SolidObject(W - 860, 180, 170, 20, DARK),
+                    new SolidObject(W - 520, 160, 170, 20, STONE),
+                    new SolidObject(W - 180, 220, 170, 20, STONE)));
+
+    private List<SolidObject> solidObjects = LEVELS.get(0);
+
+    // levels past the last layout reuse it
     public void loadLevel(int level) {
-        solidObjects.clear();
-        int W = WorldConfig.WORLD_W;
-
-        switch (level) {
-
-            case 1 -> {
-            }
-
-            case 2 -> {
-                addPlatform(320, 200, 200, 18, WOOD);
-                addPlatform(750, 280, 180, 18, STONE);
-                addPlatform(W - 950, 280, 180, 18, STONE);
-                addPlatform(W - 520, 200, 200, 18, WOOD);
-            }
-
-            case 3 -> {
-                addPlatform(260, 190, 220, 20, STONE);
-                addPlatform(800, 240, 200, 20, STONE);
-                addPlatform(W - 580, 215, 220, 20, STONE);
-                addPlatform(W - 220, 190, 160, 20, DARK);
-            }
-
-            case 4 -> {
-                addPlatform(220, 220, 190, 20, WOOD);
-                addPlatform(620, 175, 190, 20, DARK);
-                addPlatform(920, 240, 170, 20, STONE);
-                addPlatform(W - 900, 175, 170, 20, STONE);
-                addPlatform(W - 610, 220, 190, 20, DARK);
-                addPlatform(W - 220, 175, 190, 20, WOOD);
-            }
-
-            case 5 -> {
-                addPlatform(180, 220, 170, 20, STONE);
-                addPlatform(520, 180, 170, 20, STONE);
-                addPlatform(860, 155, 170, 20, DARK);
-                addPlatform(W - 860, 180, 170, 20, DARK);
-                addPlatform(W - 520, 160, 170, 20, STONE);
-                addPlatform(W - 180, 220, 170, 20, STONE);
-            }
-
-            // clamp anything above level 5 to level 5
-            default -> loadLevel(Math.min(level, 5));
-        }
-    }
-
-    private void addPlatform(int x, int y, int w, int h, Color c) {
-        solidObjects.add(new SolidObject(x, y, w, h, c));
+        solidObjects = LEVELS.get(Math.max(1, Math.min(level, LEVELS.size())) - 1);
     }
 
     // returns the Y position an entity should land on given its current position,
@@ -86,51 +75,22 @@ public class SolidObjectManager {
         return landingY;
     }
 
-    // each platform gets one portal centered on it; if there are no platforms
-    public List<int[]> getPortalSpawnData() {
-        List<int[]> pts = new ArrayList<>();
+    // left and right ground edges always have a portal, plus one per platform
+    public List<PortalSpawn> getPortalSpawnData() {
+        List<PortalSpawn> pts = new ArrayList<>();
 
-        // Always add left and right edge portals
-        pts.add(new int[] { -50, WorldConfig.FLOOR_Y - 18, 52, 1 }); // left ground
-        pts.add(new int[] { WorldConfig.WORLD_W - 2, WorldConfig.FLOOR_Y - 18, 52, 1 }); // right ground
+        pts.add(new PortalSpawn(-50, WorldConfig.FLOOR_Y - 18, 52, true)); // left ground
+        pts.add(new PortalSpawn(WorldConfig.WORLD_W - 2, WorldConfig.FLOOR_Y - 18, 52, true)); // right ground
 
         // Platform portals (levels 2+)
-        for (SolidObject so : solidObjects) {
-            pts.add(new int[] { so.getX(), so.getY(), so.getWidth(), 0 });
-        }
+        for (SolidObject so : solidObjects)
+            pts.add(new PortalSpawn(so.getX(), so.getY(), so.getWidth(), false));
 
         return pts;
     }
 
     public void draw(Graphics2D g2) {
-        for (SolidObject so : solidObjects) {
+        for (SolidObject so : solidObjects)
             so.draw(g2);
-            g2.setColor(new Color(0, 0, 0, 60));
-            g2.drawLine(so.getX(), so.getY(), so.getX() + so.getWidth(), so.getY());
-        }
-    }
-
-    public List<SolidObject> getSolidObjects() {
-        return solidObjects;
-    }
-
-    public SolidObject collidesWith(Rectangle2D.Double boundingRectangle) {
-        for (SolidObject so : solidObjects) {
-            if (so.getBoundingRectangle().intersects(boundingRectangle))
-                return so;
-        }
-        return null;
-    }
-
-    public void addTemporary(SolidObject so) {
-        solidObjects.add(so);
-    }
-
-    public boolean onSolidObject(int x, int width) {
-        for (SolidObject so : solidObjects) {
-            if (x + width > so.getX() && x <= so.getX() + so.getWidth() - 1)
-                return true;
-        }
-        return false;
     }
 }

@@ -3,6 +3,7 @@ package world;
 import entities.bullets.BulletType;
 import entities.monsters.ArmoredTurtle;
 import entities.monsters.BerserkerOrc;
+import entities.monsters.FireImp;
 import entities.monsters.Ghost;
 import entities.monsters.Healer;
 import entities.monsters.Monster;
@@ -18,6 +19,7 @@ import java.util.Random;
 public class WaveManager {
 
     private static final int TOTAL_WAVES = 15;
+    private static final int MAX_LEVEL = 5;
 
     private int currentWave = 0;
     private int currentLevel = 1;
@@ -75,7 +77,7 @@ public class WaveManager {
             case 4 -> unlockedMonsters.add(ArmoredTurtle.class);
             case 5 -> unlockedMonsters.add(Healer.class);
             case 6 -> unlockedMonsters.add(SplitSlime.class);
-            case 8 -> unlockedMonsters.add(Healer.class);
+            case 8 -> unlockedMonsters.add(FireImp.class);
             case 12 -> unlockedMonsters.add(ShieldGuardian.class);
             case 15 -> unlockedMonsters.add(BerserkerOrc.class);
         }
@@ -131,17 +133,10 @@ public class WaveManager {
         }
     }
 
-    // Decide how many enemies spawn
+    // Waves grow each level and stop growing after the last one
     private int getWaveSize() {
-        if (currentWave <= 3)
-            return random.nextInt(4, 6) + 1;
-        if (currentWave <= 6)
-            return random.nextInt(4, 7) + 2;
-        if (currentWave <= 9)
-            return random.nextInt(4, 8) + 3;
-        if (currentWave <= 12)
-            return random.nextInt(4, 9) + 4;
-        return random.nextInt(4) + 5;
+        int level = Math.min(currentLevel, MAX_LEVEL);
+        return random.nextInt(4, 5 + level) + level;
     }
 
     // Generate next wave

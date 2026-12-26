@@ -5,6 +5,8 @@ import java.awt.Image;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
 import javax.swing.ImageIcon;
 
@@ -12,10 +14,12 @@ import javax.swing.ImageIcon;
    The ImageManager class manages the loading and processing of images.
 */
 
-public class ImageManager {
-      
-   	public ImageManager () {
+public final class ImageManager {
 
+	// sliced sprite sheets, so each one is only cut up once
+	private static final Map<String, BufferedImage[]> frameCache = new ConcurrentHashMap<>();
+
+	private ImageManager () {
 	}
 
 	public static Image loadImage (String fileName) {
@@ -23,80 +27,46 @@ public class ImageManager {
 	}
 
 	public static BufferedImage loadBufferedImage(String filename) {
-		BufferedImage bi = null;
-
-		File file = new File (filename);
 		try {
-			bi = ImageIO.read(file);
+			return ImageIO.read(new File(filename));
 		}
 		catch (IOException ioe) {
 			System.out.println ("Error opening file " + filename + ":" + ioe);
+			return null;
 		}
-		return bi;
 	}
 
+	// frames are shared between callers, so copy one before changing it
+	public static BufferedImage[] loadFrames(String fileName, int cols, int rows) {
+		String key = fileName + ":" + cols + "x" + rows;
+		return frameCache.computeIfAbsent(key, k -> slice(loadImage(fileName), cols, rows)).clone();
+	}
 
-  	// make a copy of the BufferedImage src
+	// make a copy of the BufferedImage src
 
 	public static BufferedImage copyImage(BufferedImage src) {
 		if (src == null)
 			return null;
 
-
-		int imWidth = src.getWidth();
-		int imHeight = src.getHeight();
-
-		BufferedImage copy = new BufferedImage (imWidth, imHeight,
-							BufferedImage.TYPE_INT_ARGB);
-
-    		Graphics2D g2d = copy.createGraphics();
-
-    		// copy image
-    		g2d.drawImage(src, 0, 0, null);
-    		g2d.dispose();
-
-    		return copy; 
-	  }
-
-
-	public static BufferedImage hFlipImage(BufferedImage src) {
-
-		int imWidth = src.getWidth();
-		int imHeight = src.getHeight();
-
-		BufferedImage dest = new BufferedImage (imWidth, imHeight,
-							BufferedImage.TYPE_INT_ARGB);
-
-    		Graphics2D g2d = dest.createGraphics();
-
-		// Perform horizontal flip
-
-		g2d.drawImage(src, imWidth, 0, 0,imHeight,
-			 	   0, 0, imWidth, imHeight, null);
-
-		return dest;
+		return copyRegion(src, 0, 0, src.getWidth(), src.getHeight());
 	}
 
+	private static BufferedImage[] slice(Image strip, int cols, int rows) {
+		int width = strip.getWidth(null) / cols;
+		int height = strip.getHeight(null) / rows;
+		BufferedImage[] frames = new BufferedImage[cols * rows];
 
-	public static BufferedImage vFlipImage(BufferedImage src) {
+		for (int i = 0; i < frames.length; i++)
+			frames[i] = copyRegion(strip, (i % cols) * width, (i / cols) * height, width, height);
 
-		int imWidth = src.getWidth();
-		int imHeight = src.getHeight();
-
-		BufferedImage dest = new BufferedImage (imWidth, imHeight,
-							BufferedImage.TYPE_INT_ARGB);
-
-    		Graphics2D g2d = dest.createGraphics();
-
-		// Perform vertical flip
-
-		g2d.drawImage(src, 0, imHeight, imWidth, 0,
-			 	   0, 0, imWidth, imHeight, null);
-
-		return dest;
+		return frames;
 	}
 
-
+	private static BufferedImage copyRegion(Image src, int x, int y, int width, int height) {
+		BufferedImage copy = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g2d = copy.createGraphics();
+		g2d.drawImage(src, 0, 0, width, height, x, y, x + width, y + height, null);
+		g2d.dispose();
+		return copy;
+	}
 }
-
-

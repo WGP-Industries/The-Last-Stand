@@ -7,7 +7,6 @@ import entities.Portal;
 import entities.Treasure;
 import entities.bullets.Bullet;
 import entities.bullets.BulletType;
-import entities.bullets.ElectricBullet;
 import entities.monsters.ArmoredTurtle;
 import entities.monsters.BerserkerOrc;
 import entities.monsters.FireImp;
@@ -19,7 +18,6 @@ import entities.monsters.ShadowWalker;
 import entities.monsters.ShieldGuardian;
 import entities.monsters.Snake;
 import entities.monsters.SplitSlime;
-import fx.ChainFX;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.Rectangle2D;
@@ -37,7 +35,9 @@ import javax.swing.*;
 import util.ImageManager;
 import util.SoundManager;
 import world.BackgroundManager;
+import world.Mode;
 import world.SolidObjectManager;
+import world.SolidObjectManager.PortalSpawn;
 import world.SpawnData;
 import world.WaveManager;
 import world.WorldConfig;
@@ -50,18 +50,6 @@ public class GameWindow extends JFrame
     }
 
     private volatile GameState state = GameState.MENU;
-
-    private enum Mode {
-        EASY(0.7, 50), MEDIUM(1.0, 35), HARD(1.5, 22), ENDLESS(1.0, 35);
-
-        final double waveSize; // multiplier on monsters per wave
-        final int spawnInterval; // ticks between monsters
-
-        Mode(double waveSize, int spawnInterval) {
-            this.waveSize = waveSize;
-            this.spawnInterval = spawnInterval;
-        }
-    }
 
     private Mode mode = Mode.MEDIUM;
     private final Map<String, BufferedImage> buttonImages = new HashMap<>();
@@ -81,6 +69,7 @@ public class GameWindow extends JFrame
     private BufferedImage lastMenuFrame; // snapshot of the menu, used as a frosted backdrop
     private Thread gameThread;
     private volatile boolean isRunning;
+    private final Object gameLock = new Object(); // guards game state across threads
 
     private final SoundManager soundManager = SoundManager.getInstance();
     private final Random random = new Random();
@@ -135,8 +124,6 @@ public class GameWindow extends JFrame
     private static final int TRANSITION_DURATION = 12;
 
     private ArrayList<HealthPack> healthPacks = new ArrayList<>();
-    private static final int HEALTH_PACK_HEAL = 75;
-    private static final int HEALTH_PACK_RESPAWN = 360;
     private int healthPackRespawnTimer = 0;
 
     private ArrayList<DamagePack> damagePacks = new ArrayList<>();
@@ -220,19 +207,21 @@ public class GameWindow extends JFrame
         offscreen = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
         isRunning = true;
         gameStarted = false;
+        createGameEntities();
+
         gameThread = new Thread(this);
         gameThread.start();
-
-        createGameEntities();
     }
 
     @Override
     public void run() {
         try {
             while (isRunning) {
-                if (state == GameState.PLAYING)
-                    gameUpdate();
-                gameRender();
+                synchronized (gameLock) {
+                    if (state == GameState.PLAYING)
+                        gameUpdate();
+                    gameRender();
+                }
                 Thread.sleep(50);
             }
         } catch (InterruptedException ignored) {
@@ -246,7 +235,7 @@ public class GameWindow extends JFrame
 
         player = new Player(gameArea, worldCx, 0);
         player.setSolidObjectManager(solidObjectManager); // player can land on platforms
-        treasure = new Treasure(worldCx, WorldConfig.FLOOR_Y - 45);
+        treasure = new Treasure(worldCx, WorldConfig.FLOOR_Y - 45, mode.treasureHp);
         activeMonsters = new ArrayList<>();
         bullets = new ArrayList<>();
 
@@ -260,7 +249,7 @@ public class GameWindow extends JFrame
         healthPackRespawnTimer = 0;
         camX = worldCx - W / 2;
 
-        surfaceBgManager = new BackgroundManager(this, 1);
+        surfaceBgManager = new BackgroundManager(this);
 
         lastCamX = (int) camX;
 
@@ -285,18 +274,18 @@ public class GameWindow extends JFrame
                 (int) (WorldConfig.WORLD_W * 0.87)
         };
         for (int x : xs)
-            healthPacks.add(new HealthPack(x, packY, HEALTH_PACK_HEAL));
+            healthPacks.add(new HealthPack(x, packY, mode.healAmount));
     }
 
     private void spawnDamagePacks() {
         damagePacks.clear();
         int packY = WorldConfig.FLOOR_Y - DamagePack.SIZE - 8;
         damagePacks.add(new DamagePack(
-                (int) (WorldConfig.WORLD_W * 0.22), packY, DamagePack.Tier.BRONZE));
+                (int) (WorldConfig.WORLD_W * 0.22), packY, DamagePack.Tier.BRONZE, mode.packCost));
         damagePacks.add(new DamagePack(
-                (int) (WorldConfig.WORLD_W * 0.50), packY, DamagePack.Tier.SILVER));
+                (int) (WorldConfig.WORLD_W * 0.50), packY, DamagePack.Tier.SILVER, mode.packCost));
         damagePacks.add(new DamagePack(
-                (int) (WorldConfig.WORLD_W * 0.78), packY, DamagePack.Tier.GOLD));
+                (int) (WorldConfig.WORLD_W * 0.78), packY, DamagePack.Tier.GOLD, mode.packCost));
     }
 
     public void startGame() {
@@ -383,7 +372,7 @@ public class GameWindow extends JFrame
             handleUndergroundPickups();
         moveMonsters();
         processBullets();
-        processElectricBullets();
+        tickBulletEffects();
         spawnPendingMinis();
         removeDeadMonsters();
         tickPackRespawns();
@@ -451,8 +440,8 @@ public class GameWindow extends JFrame
     private void handleHealthPacks(Rectangle2D.Double pRect) {
         for (HealthPack hp : healthPacks) {
             if (hp.checkCollision(pRect)) {
-                treasure.heal(HEALTH_PACK_HEAL);
-                showShopMessage("+" + HEALTH_PACK_HEAL + " Treasure HP!", new Color(80, 255, 120));
+                treasure.heal(hp.getHealAmount());
+                showShopMessage("+" + hp.getHealAmount() + " Treasure HP!", new Color(80, 255, 120));
                 soundManager.playClip("heal", false);
             }
         }
@@ -476,10 +465,7 @@ public class GameWindow extends JFrame
 
     private void moveMonsters() {
         for (Monster m : activeMonsters) {
-            if (m instanceof Healer h)
-                h.move(activeMonsters);
-            else
-                m.move();
+            m.move();
         }
     }
 
@@ -493,27 +479,22 @@ public class GameWindow extends JFrame
                 continue;
             }
 
-            if (tryConsumeBullet(b)) {
-                if (!(b instanceof ElectricBullet))
-                    bi.remove();
-            }
+            if (b.canHit() && tryConsumeBullet(b) && b.isRemovedOnHit())
+                bi.remove();
         }
     }
 
     private boolean tryConsumeBullet(Bullet b) {
-        Rectangle2D current = b.getBoundingRectangle();
-        Rectangle2D path = new Rectangle2D.Double(
-                Math.min(b.prevX, current.getX()),
-                Math.min(b.prevY, current.getY()),
-                current.getWidth() + Math.abs(b.vx),
-                current.getHeight() + Math.abs(b.vy));
+        Rectangle2D path = b.getSweptArea();
 
         for (Monster m : activeMonsters) {
             if (m.isDead())
                 continue;
 
-            if (m instanceof ShieldGuardian sg && path.intersects(sg.getShield().getBoundingRectangle()))
+            if (m.blocks(b, path)) {
+                b.deactivate(); // electric bullets are not removed by the caller
                 return true;
+            }
 
             if (m instanceof SplitSlime ss && ss.hitMiniSlime(b, activeMonsters) && !b.isPiercing())
                 return true;
@@ -530,7 +511,7 @@ public class GameWindow extends JFrame
     private void tickPackRespawns() {
         if (healthPacks.isEmpty()) {
             healthPackRespawnTimer++;
-            if (healthPackRespawnTimer >= HEALTH_PACK_RESPAWN) {
+            if (healthPackRespawnTimer >= mode.healthPackRespawn) {
                 spawnHealthPacks();
                 healthPackRespawnTimer = 0;
             }
@@ -539,23 +520,17 @@ public class GameWindow extends JFrame
         }
     }
 
-    private void processElectricBullets() {
-        Iterator<Bullet> it = bullets.iterator();
-        while (it.hasNext()) {
-            Bullet b = it.next();
-            if (b instanceof ElectricBullet eb) {
-                eb.tickChain();
-                if (eb.isFinished())
-                    it.remove();
-            }
-        }
+    private void tickBulletEffects() {
+        for (Bullet b : bullets)
+            b.tickEffects();
+        bullets.removeIf(Bullet::isFinished);
     }
 
     private void spawnPendingMinis() {
         ArrayList<Monster> toAdd = new ArrayList<>();
         for (Monster m : activeMonsters) {
             if (m instanceof SplitSlime ss && !(m instanceof MiniSlime)) {
-                ArrayList<MiniSlime> minis = ss.drainPendingMinis();
+                List<MiniSlime> minis = ss.drainPendingMinis();
                 for (MiniSlime mini : minis)
                     mini.sharedMonsterList = activeMonsters;
                 toAdd.addAll(minis);
@@ -568,34 +543,24 @@ public class GameWindow extends JFrame
         Iterator<Monster> mi = activeMonsters.iterator();
         while (mi.hasNext()) {
             Monster m = mi.next();
-            if (m instanceof MiniSlime mini) {
-                if (mini.isReadyToRemove())
-                    mi.remove();
+            if (!m.isRemovable())
                 continue;
-            }
-            if (m instanceof SplitSlime ss) {
-                if ((ss.isReadyToRemove() && ss.isFullyDead()) || (ss.isReadyToRemove() && ss.isSplitPrevented())) {
-                    monstersKilled++;
-                    coins++;
-                    mi.remove();
-                }
-                continue;
-            }
-            if (m.isReadyToRemove()) {
+            if (m.countsAsKill()) {
                 monstersKilled++;
                 coins++;
-                mi.remove();
             }
+            mi.remove();
         }
     }
 
     private void tickSkyDrop() {
-        if (underground || currentSpawnData == null || currentSpawnData.level < 3 || activeMonsters.isEmpty()) {
+        if (underground || currentSpawnData == null || currentSpawnData.level() < 3 || activeMonsters.isEmpty()) {
             skyDropTimer = 0;
             return;
         }
         skyDropTimer++;
-        int interval = Math.max(60, SKY_DROP_BASE_INTERVAL - (currentSpawnData.level - 3) * 10);
+        int interval = Math.max(60, SKY_DROP_BASE_INTERVAL - (currentSpawnData.level() - 3) * 10);
+        interval = interval * mode.spawnInterval / Mode.MEDIUM.spawnInterval;
         if (skyDropTimer >= interval) {
             skyDropTimer = 0;
             dropMonsterFromSky();
@@ -768,11 +733,8 @@ public class GameWindow extends JFrame
             m.draw(g);
         for (Bullet b : new ArrayList<>(bullets))
             b.draw(g);
-        for (Bullet b : new ArrayList<>(bullets)) {
-            if (b instanceof ElectricBullet eb)
-                for (ChainFX fx : eb.getChainFXList())
-                    fx.draw(g);
-        }
+        for (Bullet b : new ArrayList<>(bullets))
+            b.drawEffects(g);
     }
 
     private void drawUndergroundContent(Graphics2D g) {
@@ -833,7 +795,7 @@ public class GameWindow extends JFrame
             player.draw(g);
 
         if (healthPacks.isEmpty() && healthPackRespawnTimer > 0) {
-            int secsLeft = (HEALTH_PACK_RESPAWN - healthPackRespawnTimer) / 20 + 1;
+            int secsLeft = (mode.healthPackRespawn - healthPackRespawnTimer) / 20 + 1;
             g.setFont(hud(18));
             g.setColor(new Color(255, 180, 100));
             String msg = "Health packs respawning in " + secsLeft + "s";
@@ -1358,10 +1320,8 @@ public class GameWindow extends JFrame
 
     private void rebuildPortals() {
         portals.clear();
-        for (int[] pt : solidObjectManager.getPortalSpawnData()) {
-            // pt: x, y, width, isGround
-            portals.add(new Portal(pt[0], pt[1], pt[2], pt[3] == 1));
-        }
+        for (PortalSpawn pt : solidObjectManager.getPortalSpawnData())
+            portals.add(new Portal(pt.x(), pt.y(), pt.width(), pt.ground()));
     }
 
     private void saveProgress() {
@@ -1424,17 +1384,17 @@ public class GameWindow extends JFrame
             return;
 
         currentSpawnData = waveManager.nextWave();
-        currentWave = currentSpawnData.wave;
-        waveLabel.setText("Wave: " + currentWave + "  |  Level: " + currentSpawnData.level);
+        currentWave = currentSpawnData.wave();
+        waveLabel.setText("Wave: " + currentWave + "  |  Level: " + currentSpawnData.level());
 
-        solidObjectManager.loadLevel(Math.min(currentSpawnData.level, 5));
+        solidObjectManager.loadLevel(currentSpawnData.level());
         rebuildPortals();
 
-        List<int[]> portalData = solidObjectManager.getPortalSpawnData();
+        List<PortalSpawn> portalData = solidObjectManager.getPortalSpawnData();
         int treasureCX = (int) treasure.getBoundingRectangle().getCenterX();
 
         // Shuffle monster list so portal assignment is random each wave
-        List<Class<? extends Monster>> shuffled = new ArrayList<>(currentSpawnData.monsterTypes);
+        List<Class<? extends Monster>> shuffled = new ArrayList<>(currentSpawnData.monsterTypes());
         java.util.Collections.shuffle(shuffled, random);
 
         int count = (int) Math.max(1, Math.round(shuffled.size() * mode.waveSize));
@@ -1449,9 +1409,9 @@ public class GameWindow extends JFrame
 
         for (Class<? extends Monster> type : shuffled) {
 
-            int[] pt = portalData.get(random.nextInt(portalData.size()));
-            int xPos = pt[0] + pt[2] / 2 - 20; // centre of portal minus half monster width
-            int yPos = pt[1] - 58;
+            PortalSpawn pt = portalData.get(random.nextInt(portalData.size()));
+            int xPos = pt.x() + pt.width() / 2 - 20; // centre of portal minus half monster width
+            int yPos = pt.y() - 58;
 
             Monster m = createMonster(type, xPos, yPos);
             m.sharedMonsterList = activeMonsters;
@@ -1472,7 +1432,7 @@ public class GameWindow extends JFrame
         Rectangle2D.Double pr = player.getBoundingRectangle();
         int feetY = (int) (pr.y + pr.height);
         for (Monster m : activeMonsters) {
-            if (m.isDead() || m instanceof Ghost)
+            if (m.isDead() || !m.canBeStomped())
                 continue;
 
             Rectangle2D.Double mr = m.getBoundingRectangle();
@@ -1495,7 +1455,7 @@ public class GameWindow extends JFrame
                 .filter(c -> c == SplitSlime.class)
                 .toList();
 
-        if (currentSpawnData.level > 2 && random.nextInt(10) != 0)
+        if (currentSpawnData.level() > 2 && random.nextInt(10) != 0)
             return;
 
         if (slimePool.isEmpty())
@@ -1518,7 +1478,14 @@ public class GameWindow extends JFrame
         activeMonsters.add(m);
     }
 
+    // every monster in the game is made here so the mode always applies
     private Monster createMonster(Class<? extends Monster> type, int xPos, int yPos) {
+        Monster m = newMonster(type, xPos, yPos);
+        m.applyDifficulty(mode.healthAt(currentWave), mode.damageAt(currentWave), mode.monsterSpeed);
+        return m;
+    }
+
+    private Monster newMonster(Class<? extends Monster> type, int xPos, int yPos) {
         if (type == Snake.class)
             return new Snake(gameArea, xPos, yPos, player, treasure);
         if (type == Ghost.class)
@@ -1542,6 +1509,12 @@ public class GameWindow extends JFrame
 
     @Override
     public void keyPressed(KeyEvent e) {
+        synchronized (gameLock) {
+            handleKeyPressed(e);
+        }
+    }
+
+    private void handleKeyPressed(KeyEvent e) {
 
         if (state == GameState.NAME_ENTRY) {
             if (e.getKeyCode() == KeyEvent.VK_BACK_SPACE) {
@@ -1581,20 +1554,20 @@ public class GameWindow extends JFrame
                     transitionTicks = TRANSITION_DURATION;
                 }
             }
-            case KeyEvent.VK_1 -> setBulletType(BulletType.BASIC);
-            case KeyEvent.VK_2 -> setBulletType(BulletType.FIRE);
-            case KeyEvent.VK_3 -> setBulletType(BulletType.FREEZE);
-            case KeyEvent.VK_4 -> setBulletType(BulletType.ELECTRIC);
-            case KeyEvent.VK_5 -> setBulletType(BulletType.SPIRIT);
-            case KeyEvent.VK_6 -> setBulletType(BulletType.RAPID);
-            case KeyEvent.VK_7 -> setBulletType(BulletType.PIERCING);
-            case KeyEvent.VK_8 -> setBulletType(BulletType.EXPLOSIVE);
-            case KeyEvent.VK_9 -> setBulletType(BulletType.TELEPORT);
+            case KeyEvent.VK_1, KeyEvent.VK_2, KeyEvent.VK_3, KeyEvent.VK_4, KeyEvent.VK_5,
+                    KeyEvent.VK_6, KeyEvent.VK_7, KeyEvent.VK_8, KeyEvent.VK_9 ->
+                setBulletType(BulletType.values()[e.getKeyCode() - KeyEvent.VK_1]);
         }
     }
 
     @Override
     public void keyReleased(KeyEvent e) {
+        synchronized (gameLock) {
+            handleKeyReleased(e);
+        }
+    }
+
+    private void handleKeyReleased(KeyEvent e) {
         if (player == null)
             return;
         if (e.getKeyCode() == KeyEvent.VK_A)
@@ -1605,6 +1578,12 @@ public class GameWindow extends JFrame
 
     @Override
     public void keyTyped(KeyEvent e) {
+        synchronized (gameLock) {
+            handleKeyTyped(e);
+        }
+    }
+
+    private void handleKeyTyped(KeyEvent e) {
         if (state != GameState.NAME_ENTRY)
             return;
 
@@ -1631,6 +1610,12 @@ public class GameWindow extends JFrame
 
     @Override
     public void mousePressed(MouseEvent e) {
+        synchronized (gameLock) {
+            handleMousePressed(e);
+        }
+    }
+
+    private void handleMousePressed(MouseEvent e) {
         int x = e.getX(), y = e.getY();
         requestFocusInWindow();
 
@@ -1643,8 +1628,8 @@ public class GameWindow extends JFrame
                 else if (BTN_MENU_CONTINUE.contains(x, y)) {
                     int[] save = loadProgress();
                     if (save != null) {
-                        createGameEntities();
                         mode = loadMode();
+                        createGameEntities();
                         waveManager.setEndless(mode == Mode.ENDLESS);
 
                         currentWave = save[0];
@@ -1747,6 +1732,12 @@ public class GameWindow extends JFrame
 
     @Override
     public void mouseReleased(MouseEvent e) {
+        synchronized (gameLock) {
+            handleMouseReleased(e);
+        }
+    }
+
+    private void handleMouseReleased(MouseEvent e) {
         draggingMusicSlider = false;
         draggingSfxSlider = false;
     }
@@ -1761,6 +1752,12 @@ public class GameWindow extends JFrame
 
     @Override
     public void mouseMoved(MouseEvent e) {
+        synchronized (gameLock) {
+            handleMouseMoved(e);
+        }
+    }
+
+    private void handleMouseMoved(MouseEvent e) {
         mouseX = e.getX();
         mouseY = e.getY();
         updateHover();
@@ -1768,6 +1765,12 @@ public class GameWindow extends JFrame
 
     @Override
     public void mouseDragged(MouseEvent e) {
+        synchronized (gameLock) {
+            handleMouseDragged(e);
+        }
+    }
+
+    private void handleMouseDragged(MouseEvent e) {
         mouseX = e.getX();
         mouseY = e.getY();
 

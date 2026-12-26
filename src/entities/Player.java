@@ -7,19 +7,10 @@ import java.awt.Image;
 import java.awt.geom.Rectangle2D;
 import javax.swing.JPanel;
 import util.Animation;
-import entities.bullets.BasicBullet;
 import entities.bullets.Bullet;
 import entities.bullets.BulletType;
-import entities.bullets.ElectricBullet;
-import entities.bullets.ExplosiveBullet;
-import entities.bullets.FireBullet;
-import entities.bullets.FreezeBullet;
 import util.ImageManager;
-import entities.bullets.PiercingBullet;
-import entities.bullets.RapidBullet;
 import world.SolidObjectManager;
-import entities.bullets.SpiritBullet;
-import entities.bullets.TeleportBullet;
 import world.WorldConfig;
 
 public class Player {
@@ -98,10 +89,10 @@ public class Player {
         walkLeftAnimation = new Animation(true);
         for (int i = 1; i <= 8; i++) {
             walkRightAnimation.addFrame(
-                    ImageManager.loadImage("images/player/walking/right/player_walking_right_" + i + ".png"),
+                    ImageManager.loadImage("images/player/Walking/Right/player_walking_right_" + i + ".png"),
                     WALK_FRAME_MS);
             walkLeftAnimation.addFrame(
-                    ImageManager.loadImage("images/player/walking/left/player_walking_left_" + i + ".png"),
+                    ImageManager.loadImage("images/player/Walking/Left/player_walking_left_" + i + ".png"),
                     WALK_FRAME_MS);
         }
 
@@ -109,10 +100,10 @@ public class Player {
         jumpLeftAnimation = new Animation(false);
         for (int i = 1; i <= 4; i++) {
             jumpRightAnimation.addFrame(
-                    ImageManager.loadImage("images/player/jumping/right/player_jumping_right_" + i + ".png"),
+                    ImageManager.loadImage("images/player/Jumping/Right/player_jumping_right_" + i + ".png"),
                     JUMP_FRAME_MS);
             jumpLeftAnimation.addFrame(
-                    ImageManager.loadImage("images/player/jumping/left/player_jumping_left_" + i + ".png"),
+                    ImageManager.loadImage("images/player/Jumping/Left/player_jumping_left_" + i + ".png"),
                     JUMP_FRAME_MS);
         }
 
@@ -120,20 +111,20 @@ public class Player {
         fallLeftAnimation = new Animation(true);
         for (int i = 1; i <= 4; i++) {
             fallRightAnimation.addFrame(
-                    ImageManager.loadImage("images/player/falling/right/player_falling_right_" + i + ".png"),
+                    ImageManager.loadImage("images/player/Falling/Right/player_falling_right_" + i + ".png"),
                     FALL_FRAME_MS);
             fallLeftAnimation.addFrame(
-                    ImageManager.loadImage("images/player/falling/left/player_falling_left_" + i + ".png"),
+                    ImageManager.loadImage("images/player/Falling/Left/player_falling_left_" + i + ".png"),
                     FALL_FRAME_MS);
         }
 
         // Single frame idle reuses the first walk frame as a still
         idleRightAnimation = new Animation(true);
-        idleRightAnimation.addFrame(ImageManager.loadImage("images/player/walking/right/player_walking_right_1.png"),
+        idleRightAnimation.addFrame(ImageManager.loadImage("images/player/Walking/Right/player_walking_right_1.png"),
                 1000);
 
         idleLeftAnimation = new Animation(true);
-        idleLeftAnimation.addFrame(ImageManager.loadImage("images/player/walking/left/player_walking_left_1.png"),
+        idleLeftAnimation.addFrame(ImageManager.loadImage("images/player/Walking/Left/player_walking_left_1.png"),
                 1000);
     }
 
@@ -284,38 +275,13 @@ public class Player {
         dirX /= len;
         dirY /= len;
 
-        Bullet bullet = createBullet(spawnX, spawnY);
-        bullet.damage = Math.max(1, Math.round(bullet.damage * damageMultiplier));
-        bullet.setVelocity(dirX * bullet.getSpeed(), dirY * bullet.getSpeed());
+        Bullet bullet = currentBulletType.create(panel, spawnX, spawnY);
+        bullet.launch(dirX, dirY, damageMultiplier);
         return bullet;
     }
 
-    private Bullet createBullet(int bx, int by) {
-        return switch (currentBulletType) {
-            case FIRE -> new FireBullet(panel, bx, by);
-            case FREEZE -> new FreezeBullet(panel, bx, by);
-            case ELECTRIC -> new ElectricBullet(panel, bx, by);
-            case SPIRIT -> new SpiritBullet(panel, bx, by);
-            case RAPID -> new RapidBullet(panel, bx, by);
-            case PIERCING -> new PiercingBullet(panel, bx, by);
-            case EXPLOSIVE -> new ExplosiveBullet(panel, bx, by);
-            case TELEPORT -> new TeleportBullet(panel, bx, by);
-            default -> new BasicBullet(panel, bx, by);
-        };
-    }
-
     public int getCurrentCooldown() {
-        return switch (currentBulletType) {
-            case RAPID -> 80;
-            case EXPLOSIVE -> 1200;
-            case FREEZE -> 400;
-            case FIRE -> 350;
-            case PIERCING -> 400;
-            case ELECTRIC -> 300;
-            case SPIRIT -> 300;
-            case TELEPORT -> 350;
-            default -> 250;
-        };
+        return currentBulletType.getCooldown();
     }
 
     public void applyDamageBuff(float mult) {
