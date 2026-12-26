@@ -236,6 +236,10 @@ public class Player {
         currentBulletType = type;
     }
 
+    public BulletType getCurrentBulletType() {
+        return currentBulletType;
+    }
+
     // Rendering
 
     public void draw(Graphics2D g2) {

@@ -1,5 +1,8 @@
 package ui;
 
+import static ui.TextPainter.drawCentred;
+import static ui.TextPainter.pixel;
+
 import entities.DamagePack;
 import entities.HealthPack;
 import entities.Player;
@@ -14,8 +17,6 @@ import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
-import java.io.*;
-import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -46,15 +47,12 @@ public class GameWindow extends JFrame
 
     private Mode mode = Mode.MEDIUM;
     private final Map<String, BufferedImage> buttonImages = new HashMap<>();
-    private static final Font PIXEL_FONT = loadPixelFont();
 
     private static final int W = WorldConfig.VIEW_W;
     private static final int H = WorldConfig.VIEW_H;
 
     private BackgroundManager surfaceBgManager;
 
-    private int lastCamX = 0; // tracks previous camX to derive movement delta
-    private int lastPlayerY = 0;
     private JPanel gameArea;
 
     private BufferedImage offscreen;
@@ -73,10 +71,6 @@ public class GameWindow extends JFrame
     private GameState leaderboardReturnState = GameState.MENU; // where Back takes you
     private GameState settingsReturnState = GameState.MENU; // where Back takes you from Settings
 
-    private double camX = 0;
-
-    private Color shopMessageColor = Color.WHITE;
-
     private static final int STOMP_DAMAGE = 40;
 
     private Player player;
@@ -91,11 +85,12 @@ public class GameWindow extends JFrame
     private int completedLevel = 0;
     private boolean gameStarted;
 
-    private JLabel scoreLabel = new JLabel("Score: 0");
-    private JLabel waveLabel = new JLabel("Wave: 0");
-    private JLabel bulletLabel = new JLabel("Bullet: BASIC  [1-9]");
-
-    private static final String SAVE_FILE = "data/save.dat";
+    private final SaveManager saveManager = new SaveManager();
+    private final Camera camera = new Camera();
+    private final Hud hudView = new Hud();
+    private final WorldRenderer worldRenderer = new WorldRenderer();
+    private final UndergroundTransition transition = new UndergroundTransition();
+    private BulletType lockedPick; // last bullet asked for that is still locked
 
     private final WaveManager waveManager = new WaveManager();
     private SolidObjectManager solidObjectManager;
@@ -109,12 +104,7 @@ public class GameWindow extends JFrame
 
     private int coins = 0;
 
-    private String shopMessage = "";
-    private long shopMessageExpiry = 0;
-
     private boolean underground = false;
-    private int transitionTicks = 0;
-    private static final int TRANSITION_DURATION = 12;
 
     private ArrayList<HealthPack> healthPacks = new ArrayList<>();
     private int healthPackRespawnTimer = 0;
@@ -238,16 +228,12 @@ public class GameWindow extends JFrame
         coins = 0;
         skyDropTimer = 0;
         underground = false;
-        transitionTicks = 0;
+        transition.reset();
+        lockedPick = null;
         healthPackRespawnTimer = 0;
-        camX = worldCx - W / 2;
+        camera.reset(worldCx - W / 2, player.getY());
 
         surfaceBgManager = new BackgroundManager(this);
-
-        lastCamX = (int) camX;
-
-        scoreLabel.setText("Score: 0");
-        waveLabel.setText("Wave: 0");
 
         spawnHealthPacks();
         spawnDamagePacks();
@@ -301,7 +287,7 @@ public class GameWindow extends JFrame
         state = GameState.MENU;
         gameStarted = false;
         underground = false;
-        transitionTicks = 0;
+        transition.reset();
         soundManager.stopClip("background");
     }
 
@@ -310,7 +296,7 @@ public class GameWindow extends JFrame
             return;
         long now = System.currentTimeMillis();
         if (now - lastShotTime >= player.getCurrentCooldown()) {
-            int worldMouseX = (int) (screenMouseX + camX);
+            int worldMouseX = (int) (screenMouseX + camera.x());
             bullets.add(player.shoot(worldMouseX, screenMouseY));
             soundManager.playClip("shoot", false);
             lastShotTime = now;
@@ -321,38 +307,23 @@ public class GameWindow extends JFrame
         if (player == null)
             return;
         if (!waveManager.getUnlockedBullets().contains(type)) {
-            bulletLabel.setText("Bullet: " + type.name() + " (locked!)  [1-9]");
+            lockedPick = type;
             return;
         }
+        lockedPick = null;
         player.setBulletType(type);
-        bulletLabel.setText("Bullet: " + type.name() + "  [1-9]");
     }
 
-    private void updateCamera() {
-        if (player == null)
+    private void tickTransition() {
+        if (!transition.tick())
             return;
-        double targetX = player.getX() + player.getWidth() / 2.0 - W / 2.0;
-        camX = Math.max(0, Math.min(targetX, WorldConfig.WORLD_W - W));
-
-        int newCamX = (int) camX;
-        int delta = newCamX - lastCamX;
-
-        surfaceBgManager.move(delta);
-
-        lastCamX = newCamX;
-        float[] yAmounts = {
-                0.02f,
-                0.06f,
-                0.12f,
-                0.22f,
-                0.35f,
-                0.50f
-        };
-        if (player.getY() < lastPlayerY)
-            surfaceBgManager.moveUp(yAmounts);
-        else if (player.getY() > lastPlayerY)
-            surfaceBgManager.moveDown(yAmounts);
-        lastPlayerY = player.getY();
+        underground = !underground;
+        if (underground) {
+            bullets.clear();
+            player.setSolidObjectManager(null);
+        } else {
+            player.setSolidObjectManager(solidObjectManager);
+        }
     }
 
     public void gameUpdate() {
@@ -369,34 +340,16 @@ public class GameWindow extends JFrame
         spawnPendingMinis();
         removeDeadMonsters();
         tickPackRespawns();
-        scoreLabel.setText("Score: " + monstersKilled);
         tickSkyDrop();
         checkWaveProgression();
     }
 
     private boolean isTreasureDestroyed() {
         if (treasure != null && treasure.isDestroyed()) {
-            waveLabel.setText("Game over at wave: " + currentWave + "!");
-            scoreLabel.setText("Final Score: " + monstersKilled);
             endGame(false);
             return true;
         }
         return false;
-    }
-
-    private void tickTransition() {
-        if (transitionTicks <= 0)
-            return;
-        transitionTicks--;
-        if (transitionTicks == TRANSITION_DURATION / 2) {
-            underground = !underground;
-            if (underground) {
-                bullets.clear();
-                player.setSolidObjectManager(null);
-            } else {
-                player.setSolidObjectManager(solidObjectManager);
-            }
-        }
     }
 
     private void tickSpawnQueue() {
@@ -417,13 +370,13 @@ public class GameWindow extends JFrame
         if (player == null)
             return;
         player.updatePhysics();
-        updateCamera();
+        camera.follow(player, surfaceBgManager);
         if (!underground)
             checkStompCollisions();
     }
 
     private void handleUndergroundPickups() {
-        if (transitionTicks != 0 || player == null)
+        if (transition.isRunning() || player == null)
             return;
         Rectangle2D.Double pRect = player.getBoundingRectangle();
         handleHealthPacks(pRect);
@@ -434,7 +387,7 @@ public class GameWindow extends JFrame
         for (HealthPack hp : healthPacks) {
             if (hp.checkCollision(pRect)) {
                 treasure.heal(hp.getHealAmount());
-                showShopMessage("+" + hp.getHealAmount() + " Treasure HP!", new Color(80, 255, 120));
+                hudView.showMessage("+" + hp.getHealAmount() + " Treasure HP!", new Color(80, 255, 120));
                 soundManager.playClip("heal", false);
             }
         }
@@ -450,7 +403,7 @@ public class GameWindow extends JFrame
                 coins -= dp.getCost();
                 player.applyDamageBuff(dp.getBuffMultiplier());
                 int pct = Math.round((dp.getBuffMultiplier() - 1f) * 100);
-                showShopMessage("Damage +" + pct + "%!  (" + dp.getCost() + " coins spent)", new Color(255, 215, 0));
+                hudView.showMessage("Damage +" + pct + "%!  (" + dp.getCost() + " coins spent)", new Color(255, 215, 0));
                 soundManager.playClip("heal", false);
             }
         }
@@ -562,15 +515,13 @@ public class GameWindow extends JFrame
 
     private void checkWaveProgression() {
         if (waveManager.isFinished() && activeMonsters.isEmpty() && spawnQueue.isEmpty()) {
-            waveLabel.setText("You win at wave " + currentWave + "!");
-            scoreLabel.setText("Final Score: " + monstersKilled);
             endGame(true);
             return;
         }
         if (activeMonsters.isEmpty() && !waveManager.isFinished() && spawnQueue.isEmpty()) {
             if (currentWave > 0 && currentWave % 3 == 0) {
                 completedLevel = waveManager.getCurrentLevel();
-                saveProgress();
+                saveManager.save(new SaveManager.SaveData(currentWave, monstersKilled, completedLevel, mode));
                 state = GameState.LEVEL_COMPLETE;
                 gameStarted = false;
 
@@ -578,12 +529,6 @@ public class GameWindow extends JFrame
                 spawnWave();
             }
         }
-    }
-
-    private void showShopMessage(String msg, Color col) {
-        shopMessage = msg;
-        shopMessageExpiry = System.currentTimeMillis() + 2400;
-        shopMessageColor = col;
     }
 
     public void gameRender() {
@@ -599,22 +544,14 @@ public class GameWindow extends JFrame
             }
 
             case PLAYING -> {
-                drawWorldScene(g);
-                captureGameFrame();
-                drawHUD(g);
-                drawTransitionOverlay(g);
+                drawGame(g);
             }
             case PAUSED -> {
-                drawWorldScene(g);
-                captureGameFrame();
-                drawHUD(g);
-                drawTransitionOverlay(g);
+                drawGame(g);
                 drawPauseOverlay(g);
             }
             case LEVEL_COMPLETE -> {
-                applyCamera(g);
-                drawSurfaceContent(g);
-                restoreCamera(g);
+                worldRenderer.drawWithoutBackground(g, scene(), camera.x(), !underground);
                 drawLevelCompleteOverlay(g);
             }
             case GAME_OVER -> drawEndScreen(g, false);
@@ -634,27 +571,32 @@ public class GameWindow extends JFrame
         }
     }
 
-    private void drawWorldScene(Graphics2D g) {
-        if (underground) {
-            // Underground keeps procedural drawing, no parallax yet
-            applyCamera(g);
-            drawUndergroundContent(g);
-            restoreCamera(g);
-        } else {
-            // Draw parallax in screen space BEFORE camera offset
-            surfaceBgManager.draw(g);
-            applyCamera(g);
-            drawSurfaceContent(g);
-            restoreCamera(g);
-        }
+    // the world, a snapshot of it for backdrops, then everything on top
+    private void drawGame(Graphics2D g) {
+        if (underground)
+            worldRenderer.drawUnderground(g, scene(), camera.x(), packRespawnSeconds());
+        else
+            worldRenderer.drawSurface(g, scene(), surfaceBgManager, camera.x());
+        captureGameFrame();
+        hudView.draw(g, hudInfo());
+        transition.draw(g);
     }
 
-    private void applyCamera(Graphics2D g) {
-        g.translate(-(int) camX, 0);
+    private WorldRenderer.Scene scene() {
+        return new WorldRenderer.Scene(player, treasure, activeMonsters, bullets, portals,
+                healthPacks, damagePacks, solidObjectManager);
     }
 
-    private void restoreCamera(Graphics2D g) {
-        g.translate((int) camX, 0);
+    private Hud.Info hudInfo() {
+        return new Hud.Info(currentWave, waveManager.getCurrentLevel(), monstersKilled, coins,
+                player.getDamageMultiplier(), player.getCurrentBulletType(), lockedPick,
+                underground, underground && !transition.isRunning());
+    }
+
+    private int packRespawnSeconds() {
+        if (!healthPacks.isEmpty() || healthPackRespawnTimer <= 0)
+            return 0;
+        return (mode.healthPackRespawn - healthPackRespawnTimer) / 20 + 1;
     }
 
     // Grabs whatever's currently in the offscreen buffer (the world, sans HUD)
@@ -697,238 +639,6 @@ public class GameWindow extends JFrame
         g.fillRect(0, 0, W, H);
     }
 
-    private void drawSurfaceContent(Graphics2D g) {
-        // tile grass&road and tree_face across world in world space
-        Image grassRoad = ImageManager.loadImage("images/surface/grass&road.png");
-        Image treeFace = ImageManager.loadImage("images/surface/tree_face.png");
-
-        int imgW = WorldConfig.VIEW_H * 1920 / 1080; // same width Background uses
-        int imgH = WorldConfig.VIEW_H;
-
-        for (int tx = 0; tx < WorldConfig.WORLD_W; tx += imgW) {
-            g.drawImage(grassRoad, tx, 0, imgW, imgH, null);
-            g.drawImage(treeFace, tx, 0, imgW, imgH, null);
-        }
-
-        for (Portal p : portals) {
-
-            p.draw(g);
-            p.update();
-        }
-
-        if (treasure != null)
-            treasure.draw(g);
-        if (solidObjectManager != null && !underground)
-            solidObjectManager.draw(g); // elevated platforms
-        if (player != null)
-            player.draw(g);
-        for (Monster m : new ArrayList<>(activeMonsters))
-            m.draw(g);
-        for (Bullet b : new ArrayList<>(bullets))
-            b.draw(g);
-        for (Bullet b : new ArrayList<>(bullets))
-            b.drawEffects(g);
-    }
-
-    private void drawUndergroundContent(Graphics2D g) {
-        int WW = WorldConfig.WORLD_W;
-        int FY = WorldConfig.FLOOR_Y;
-
-        g.setColor(new Color(18, 12, 8));
-        g.fillRect(0, 0, WW, H);
-
-        g.setColor(new Color(48, 34, 18));
-        g.fillRect(0, 0, WW, 58);
-
-        g.setColor(new Color(38, 26, 12));
-        for (int bx = 30; bx < WW; bx += 80) {
-            int bh = 22 + (bx * 37 % 36);
-            int[] px = { bx - 13, bx, bx + 13 };
-            int[] py = { 0, bh, 0 };
-            g.fillPolygon(px, py, 3);
-        }
-
-        g.setColor(new Color(35, 24, 12));
-        g.fillRect(0, 58, WW, FY - 58);
-
-        g.setColor(new Color(55, 38, 18));
-        for (int bx = 150; bx < WW; bx += 240) {
-            g.fillRect(bx, 60, 3, FY - 60);
-        }
-
-        long now = System.currentTimeMillis();
-        for (int bx = 100; bx < WW; bx += 180) {
-            int gy = 80 + (bx * 53 % 200);
-            float gAlpha = (float) (0.5 + 0.5 * Math.sin(now * 0.003 + bx * 0.05));
-            g.setColor(new Color(80, 160, 255, (int) (gAlpha * 180)));
-            g.fillOval(bx - 3, gy - 3, 6, 6);
-            g.setColor(new Color(180, 220, 255, (int) (gAlpha * 120)));
-            g.fillOval(bx - 1, gy - 1, 2, 2);
-        }
-
-        g.setColor(new Color(68, 48, 24));
-        g.fillRect(0, FY, WW, H - FY);
-        g.setColor(new Color(88, 64, 30));
-        g.fillRect(0, FY, WW, 7);
-        g.setColor(new Color(52, 36, 16));
-        for (int bx = 60; bx < WW; bx += 190) {
-            g.fillOval(bx, FY + 8, 32 + (bx * 7 % 20), 10 + (bx * 3 % 6));
-        }
-
-        for (int tx = 140; tx < WW; tx += 280) {
-            drawTorch(g, tx, FY - 60);
-        }
-
-        for (HealthPack hp : new ArrayList<>(healthPacks))
-            hp.draw(g);
-        for (DamagePack dp : new ArrayList<>(damagePacks))
-            dp.draw(g);
-
-        if (player != null)
-            player.draw(g);
-
-        if (healthPacks.isEmpty() && healthPackRespawnTimer > 0) {
-            int secsLeft = (mode.healthPackRespawn - healthPackRespawnTimer) / 20 + 1;
-            g.setFont(hud(18));
-            g.setColor(new Color(255, 180, 100));
-            String msg = "Health packs respawning in " + secsLeft + "s";
-            FontMetrics fm = g.getFontMetrics();
-            drawShadowed(g, msg, (int) camX + (W - fm.stringWidth(msg)) / 2, H - 86);
-        }
-    }
-
-    private void drawTorch(Graphics2D g, int cx, int baseY) {
-        long now = System.currentTimeMillis();
-        double flicker = Math.sin(now * 0.013 + cx * 0.009) * 0.28 + 0.72;
-
-        g.setColor(new Color(110, 72, 30));
-        g.fillRect(cx - 4, baseY, 8, 24);
-
-        int glowR = (int) (50 * flicker);
-        for (int r = glowR; r >= 6; r -= 6) {
-            float a = 0.04f * (glowR - r + 6);
-            g.setColor(new Color(1f, 0.55f, 0f, Math.min(1f, a)));
-            g.fillOval(cx - r, baseY - r, r * 2, r * 2);
-        }
-
-        int fw = (int) (14 * flicker);
-        int fh = (int) (22 * flicker);
-        g.setColor(new Color(255, 110, 0, 220));
-        g.fillOval(cx - fw / 2, baseY - fh, fw, fh);
-
-        g.setColor(new Color(255, 230, 30, 230));
-        g.fillOval(cx - fw / 4, baseY - fh + 4, fw / 2, fh * 3 / 4);
-
-        g.setColor(new Color(255, 255, 190, 200));
-        g.fillOval(cx - 2, baseY - fh - 2, 4, 6);
-    }
-
-    private void drawTransitionOverlay(Graphics2D g) {
-        int alpha = getTransitionAlpha();
-        if (alpha <= 0)
-            return;
-        g.setColor(new Color(0, 0, 0, alpha));
-        g.fillRect(0, 0, W, H);
-    }
-
-    private int getTransitionAlpha() {
-        if (transitionTicks == 0)
-            return 0;
-        int halfT = TRANSITION_DURATION / 2;
-        if (transitionTicks > halfT) {
-            int elapsed = TRANSITION_DURATION - transitionTicks;
-            return Math.min(255, (int) (255f * elapsed / halfT));
-        } else {
-            return Math.min(255, (int) (255f * transitionTicks / halfT));
-        }
-    }
-
-    private void drawHUD(Graphics2D g) {
-        drawTopBar(g);
-
-        if (System.currentTimeMillis() < shopMessageExpiry && !shopMessage.isEmpty()) {
-            g.setFont(hud(18));
-            g.setColor(shopMessageColor);
-            FontMetrics fm = g.getFontMetrics();
-            drawShadowed(g, shopMessage, (W - fm.stringWidth(shopMessage)) / 2, H - 10);
-        }
-
-        if (underground && transitionTicks == 0) {
-            g.setFont(hud(18));
-            g.setColor(new Color(190, 160, 90, 200));
-            FontMetrics fm = g.getFontMetrics();
-            String heal = "Walk over Health Packs to heal Treasure";
-            String buy = "Walk over Damage Packs to buy buffs";
-            g.setColor(new Color(255, 230, 160));
-            drawShadowed(g, heal, (W - fm.stringWidth(heal)) / 2, H - 58);
-            drawShadowed(g, buy, (W - fm.stringWidth(buy)) / 2, H - 35);
-        }
-    }
-
-    // Clear bold font for text that has to be read during play
-    private static Font hud(int size) {
-        return new Font("SansSerif", Font.BOLD, size);
-    }
-
-    // Text with a dark drop shadow so it shows up on any background
-    private void drawShadowed(Graphics2D g, String text, int x, int y) {
-        Color color = g.getColor();
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setColor(Color.BLACK);
-        g.drawString(text, x + 2, y + 2);
-        g.setColor(color);
-        g.drawString(text, x, y);
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
-    }
-
-    // One-row header: measures each item and spaces them evenly across the screen
-    private void drawTopBar(Graphics2D g) {
-        g.setColor(new Color(0, 0, 0, 190));
-        g.fillRect(0, 0, W, 40);
-
-        List<String> texts = new ArrayList<>();
-        List<Color> colors = new ArrayList<>();
-
-        texts.add(waveLabel.getText().replace(":", "").replace("  |  Level", "  Lv"));
-        colors.add(Color.WHITE);
-        texts.add(scoreLabel.getText().replace(":", ""));
-        colors.add(Color.WHITE);
-        texts.add("Coins " + coins);
-        colors.add(new Color(255, 215, 0));
-        if (player != null && player.getDamageMultiplier() > 1.01f) {
-            texts.add("DMG x" + String.format("%.2f", player.getDamageMultiplier()));
-            colors.add(new Color(255, 120, 120));
-        }
-        String bullet = bulletLabel.getText().replace("Bullet: ", "").replace("  [1-9]", " [1-9]")
-                .replace(" (locked!) [1-9]", " LOCKED");
-        texts.add(bullet);
-        colors.add(new Color(150, 230, 150));
-        texts.add(underground ? "SHIFT: Surface" : "SHIFT: Under");
-        colors.add(underground ? new Color(140, 210, 255) : new Color(200, 200, 200));
-        texts.add("ESC");
-        colors.add(Color.WHITE);
-
-        // start big, and only shrink if a long line would not fit
-        int size = 20;
-        FontMetrics fm;
-        int used;
-        do {
-            g.setFont(hud(size--));
-            fm = g.getFontMetrics();
-            used = 0;
-            for (String t : texts)
-                used += fm.stringWidth(t);
-        } while (size >= 12 && used > W - 24 - 16 * (texts.size() - 1));
-        double gap = (W - 24 - used) / (double) (texts.size() - 1);
-
-        double x = 12;
-        for (int i = 0; i < texts.size(); i++) {
-            g.setColor(colors.get(i));
-            drawShadowed(g, texts.get(i), (int) x, 27);
-            x += fm.stringWidth(texts.get(i)) + gap;
-        }
-    }
-
     private void drawMenu(Graphics2D g) {
         // Background is now image-based; falls back to the old gradient look
         // if the art asset hasn't been dropped into images/ui/ yet.
@@ -957,10 +667,10 @@ public class GameWindow extends JFrame
         g.setFont(pixel(8));
         g.setColor(new Color(140, 140, 140));
 
-        int[] save = loadProgress();
+        SaveManager.SaveData save = saveManager.load();
         if (save != null) {
             g.setFont(pixel(16));
-            String info = "Saved: Wave " + save[0] + "  |  Score " + save[1] + "  |  Level " + save[2];
+            String info = "Saved: Wave " + save.wave() + "  |  Score " + save.score() + "  |  Level " + save.level();
             int infoW = g.getFontMetrics().stringWidth(info) + 28;
             g.setColor(new Color(20, 14, 8, 215));
             g.fillRoundRect((W - infoW) / 2, 134, infoW, 30, 10, 10);
@@ -998,7 +708,7 @@ public class GameWindow extends JFrame
         drawCentred(g, won ? "YOU WIN!" : "GAME OVER", 151);
         g.setFont(pixel(16));
         g.setColor(Color.WHITE);
-        drawCentred(g, scoreLabel.getText() + "   |   Wave: " + currentWave, 209);
+        drawCentred(g, "Final Score: " + monstersKilled + "   |   Wave: " + currentWave, 209);
         drawBtn(g, BTN_END_MENU, "menu", "Main Menu", hEndMenu, new Color(50, 70, 135), new Color(70, 105, 195));
         drawBtn(g, BTN_END_EXIT, "exit", "Exit", hEndExit, new Color(120, 30, 30), new Color(190, 50, 50));
         drawBtn(g, BTN_END_LEADERBOARD, "rank", "Ranks", hEndLeaderboard,
@@ -1237,24 +947,6 @@ public class GameWindow extends JFrame
         drawBtn(g, BTN_LEADERBOARD_BACK, "back", "Back", hLeaderboardBack, c, h);
     }
 
-    private static Font loadPixelFont() {
-        try {
-            return Font.createFont(Font.TRUETYPE_FONT, new File("fonts/PressStart2P-Regular.ttf"));
-        } catch (Exception e) {
-            System.out.println("Pixel font not loaded: " + e);
-            return new Font("Monospaced", Font.BOLD, 1);
-        }
-    }
-
-    private static Font pixel(int size) {
-        return PIXEL_FONT.deriveFont((float) size);
-    }
-
-    private void drawCentred(Graphics2D g, String text, int y) {
-        FontMetrics fm = g.getFontMetrics();
-        g.drawString(text, (W - fm.stringWidth(text)) / 2, y);
-    }
-
     // Cuts off any see-through border so every button shows at the same size
     private static BufferedImage trimTransparent(BufferedImage img) {
         if (img == null)
@@ -1317,40 +1009,6 @@ public class GameWindow extends JFrame
             portals.add(new Portal(pt.x(), pt.y(), pt.width(), pt.ground()));
     }
 
-    private void saveProgress() {
-        try {
-            File file = new File(SAVE_FILE);
-            file.getParentFile().mkdirs();
-            try (PrintWriter pw = new PrintWriter(new FileWriter(file))) {
-                pw.println(currentWave);
-                pw.println(monstersKilled);
-                pw.println(completedLevel);
-                pw.println(mode.name());
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-
-    private int[] loadProgress() {
-        try {
-            List<String> lines = Files.readAllLines(Path.of(SAVE_FILE));
-            return new int[] { Integer.parseInt(lines.get(0).trim()),
-                    Integer.parseInt(lines.get(1).trim()),
-                    Integer.parseInt(lines.get(2).trim()) };
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private Mode loadMode() {
-        try {
-            return Mode.valueOf(Files.readAllLines(Path.of(SAVE_FILE)).get(3).trim());
-        } catch (Exception e) {
-            return Mode.MEDIUM; // old save files have no mode line
-        }
-    }
-
     private void endGame(boolean won) {
         gameStarted = false;
         soundManager.stopClip("background");
@@ -1378,7 +1036,6 @@ public class GameWindow extends JFrame
 
         currentSpawnData = waveManager.nextWave();
         currentWave = currentSpawnData.wave();
-        waveLabel.setText("Wave: " + currentWave + "  |  Level: " + currentSpawnData.level());
 
         solidObjectManager.loadLevel(currentSpawnData.level());
         rebuildPortals();
@@ -1450,7 +1107,7 @@ public class GameWindow extends JFrame
             return;
 
         int margin = 80;
-        int spawnX = (int) (camX + margin + random.nextInt(Math.max(1, W - margin * 2)));
+        int spawnX = (int) (camera.x() + margin + random.nextInt(Math.max(1, W - margin * 2)));
         int spawnY = -120;
 
         Monster m = createMonster(MonsterType.SPLIT_SLIME, spawnX, spawnY);
@@ -1514,8 +1171,8 @@ public class GameWindow extends JFrame
                     player.jump();
             }
             case KeyEvent.VK_SHIFT -> {
-                if (state == GameState.PLAYING && gameStarted && transitionTicks == 0) {
-                    transitionTicks = TRANSITION_DURATION;
+                if (state == GameState.PLAYING && gameStarted && !transition.isRunning()) {
+                    transition.start();
                 }
             }
             case KeyEvent.VK_1, KeyEvent.VK_2, KeyEvent.VK_3, KeyEvent.VK_4, KeyEvent.VK_5,
@@ -1590,17 +1247,16 @@ public class GameWindow extends JFrame
                 else if (BTN_MENU_EXIT.contains(x, y))
                     System.exit(0);
                 else if (BTN_MENU_CONTINUE.contains(x, y)) {
-                    int[] save = loadProgress();
+                    SaveManager.SaveData save = saveManager.load();
                     if (save != null) {
-                        mode = loadMode();
+                        mode = save.mode();
                         createGameEntities();
                         waveManager.setEndless(mode == Mode.ENDLESS);
 
-                        currentWave = save[0];
+                        currentWave = save.wave();
                         waveManager.skipToWave(currentWave);
-                        monstersKilled = save[1];
-                        completedLevel = save[2];
-                        scoreLabel.setText("Score: " + monstersKilled);
+                        monstersKilled = save.score();
+                        completedLevel = save.level();
                         spawnWave();
                         gameStarted = true;
                         state = GameState.PLAYING;
@@ -1780,23 +1436,4 @@ public class GameWindow extends JFrame
         hSettingsBack = BTN_SETTINGS_BACK.contains(x, y);
     }
 
-    public boolean isGameStarted() {
-        return gameStarted;
-    }
-
-    public ArrayList<Monster> getMonsters() {
-        return activeMonsters;
-    }
-
-    public JLabel getScoreLabel() {
-        return scoreLabel;
-    }
-
-    public JLabel getWaveLabel() {
-        return waveLabel;
-    }
-
-    public JLabel getBulletLabel() {
-        return bulletLabel;
-    }
 }

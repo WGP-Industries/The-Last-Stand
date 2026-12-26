@@ -193,6 +193,8 @@ The codebase follows a layered object-oriented design with the Java sources orga
 
 **`fx`** holds the visual effects. `PixelFX` is the base for recolouring a frame and `SpriteFX` for one shot animations.
 
+**`ui.WorldRenderer`** and **`ui.Hud`** draw the world and the overlay. **`ui.Camera`** follows the player and **`ui.SaveManager`** reads and writes progress.
+
 **`ui.HighScoreManager`** stores and ranks high scores.
 
 **`world.WaveManager`** drives level and wave progression, enemy unlocking, and bullet type availability.
@@ -234,8 +236,14 @@ project-root/
 │   ├── app/
 │   │   └── GameApplication.java
 │   ├── ui/
+│   │   ├── Camera.java
 │   │   ├── GameWindow.java
-│   │   └── HighScoreManager.java
+│   │   ├── HighScoreManager.java
+│   │   ├── Hud.java
+│   │   ├── SaveManager.java
+│   │   ├── TextPainter.java
+│   │   ├── UndergroundTransition.java
+│   │   └── WorldRenderer.java
 │   ├── world/
 │   │   ├── Background.java
 │   │   ├── BackgroundManager.java
