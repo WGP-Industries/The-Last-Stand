@@ -999,10 +999,6 @@ public class GameWindow extends JFrame
         g.setColor(new Color(255, 220, 0));
         drawCentred(g, "The Last Stand", 90);
 
-        g.setFont(pixel(12));
-        g.setColor(new Color(200, 200, 200));
-        drawCentred(g, "Defeat the monsters! Protect the treasure. Explore the underground!", 122);
-
         g.setFont(pixel(8));
         g.setColor(new Color(140, 140, 140));
 
